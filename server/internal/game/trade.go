@@ -59,7 +59,7 @@ func CreateTradeOffers(w World, actor PlayerID, in TradeOfferInput, copies int) 
 		copies = 1
 	}
 	delivery := normalizeDelivery(in.MaxDeliveryMs)
-	offers := w.AllTradeOffers()
+	offers := w.TradeOffersFrom(origin.ID)
 	known, active := postsAt(offers, w, actor, origin.ID, dealKey(origin.ID, give, want, delivery))
 
 	var blockers []Blocker

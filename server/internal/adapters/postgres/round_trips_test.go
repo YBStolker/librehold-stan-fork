@@ -2,6 +2,7 @@ package postgres_test
 
 import (
 	"context"
+	"fmt"
 	"sync/atomic"
 	"testing"
 
@@ -100,5 +101,44 @@ func TestFarmListTripsDoNotGrowWithTheRadius(t *testing.T) {
 	}
 	if far > near || far > 6 {
 		t.Fatalf("the farm list took %d trips at radius 5 and %d at radius 50, want the same few", near, far)
+	}
+}
+
+// The board is one query per unit of work whatever asks for it: the whole board, every village's own posts, or a
+// merchant check per offer in a bot's loop.
+func TestTradeOffersLoadOncePerUnitOfWork(t *testing.T) {
+	s, counter := countedWorlds(t)
+	ctx := context.Background()
+	id, err := s.Create(ctx, apptest.NewWorldRow(4), func(w app.WorldTx) error { return game.NewWorld(w) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	var villages []string
+	err = s.Run(ctx, id, func(w app.WorldTx) error {
+		for _, p := range w.Players() {
+			v := p.VillageIDs[0]
+			villages = append(villages, v)
+			w.PutTradeOffer(&game.TradeOffer{ID: fmt.Sprintf("to_%s", p.ID), FromID: p.ID, OriginID: v})
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = s.Run(ctx, id, func(w app.WorldTx) error {
+		before := counter.n.Load()
+		for range 20 {
+			_ = w.AllTradeOffers()
+			for _, v := range villages {
+				_ = w.TradeOffersFrom(v)
+			}
+		}
+		if got := counter.n.Load() - before; got != 1 {
+			t.Fatalf("offer reads took %d trips, want one", got)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }

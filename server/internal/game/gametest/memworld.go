@@ -70,11 +70,15 @@ type MemWorld struct {
 	intel       map[intelKey]*game.Intel
 	scheduled   map[string]*game.ScheduledSend
 	offers      map[string]*game.TradeOffer
-	news        []*game.NewsItem
-	conquests   []game.Conquest
-	public      []game.PublicEvent
-	battles     int
-	battleAt    time.Time // wall time of the newest battle, set by a store wrapping this world
+	// offersByOrigin indexes offers by their origin village, which never changes, so merchant checks need not walk
+	// the whole board. originOfOffer is the bucket each offer sits in.
+	offersByOrigin map[string]map[string]*game.TradeOffer
+	originOfOffer  map[string]string
+	news           []*game.NewsItem
+	conquests      []game.Conquest
+	public         []game.PublicEvent
+	battles        int
+	battleAt       time.Time // wall time of the newest battle, set by a store wrapping this world
 
 	events     eventHeap
 	eventIndex map[string]int64
@@ -88,25 +92,27 @@ type MemWorld struct {
 
 func NewMemWorld(seed uint32, cfg game.WorldConfig, clockOrigin int64) *MemWorld {
 	return &MemWorld{
-		seed:        seed,
-		cfg:         cfg,
-		clockOrigin: clockOrigin,
-		nextID:      1,
-		villages:    map[string]*game.Village{},
-		grid:        map[[2]int][]*game.Village{},
-		players:     map[game.PlayerID]*game.Player{},
-		brains:      map[game.PlayerID]*game.BotBrain{},
-		humans:      map[game.PlayerID]*game.HumanState{},
-		commands:    map[string]*game.Command{},
-		byHome:      map[string]map[string]*game.Command{},
-		byTarget:    map[string]map[string]*game.Command{},
-		targetOfCmd: map[string]string{},
-		reports:     map[game.PlayerID][]*game.Report{},
-		intel:       map[intelKey]*game.Intel{},
-		scheduled:   map[string]*game.ScheduledSend{},
-		offers:      map[string]*game.TradeOffer{},
-		eventIndex:  map[string]int64{},
-		touched:     map[game.PlayerID]bool{},
+		seed:           seed,
+		cfg:            cfg,
+		clockOrigin:    clockOrigin,
+		nextID:         1,
+		villages:       map[string]*game.Village{},
+		grid:           map[[2]int][]*game.Village{},
+		players:        map[game.PlayerID]*game.Player{},
+		brains:         map[game.PlayerID]*game.BotBrain{},
+		humans:         map[game.PlayerID]*game.HumanState{},
+		commands:       map[string]*game.Command{},
+		byHome:         map[string]map[string]*game.Command{},
+		byTarget:       map[string]map[string]*game.Command{},
+		targetOfCmd:    map[string]string{},
+		reports:        map[game.PlayerID][]*game.Report{},
+		intel:          map[intelKey]*game.Intel{},
+		scheduled:      map[string]*game.ScheduledSend{},
+		offers:         map[string]*game.TradeOffer{},
+		offersByOrigin: map[string]map[string]*game.TradeOffer{},
+		originOfOffer:  map[string]string{},
+		eventIndex:     map[string]int64{},
+		touched:        map[game.PlayerID]bool{},
 	}
 }
 
@@ -614,8 +620,44 @@ func (w *MemWorld) AllTradeOffers() []*game.TradeOffer {
 	return out
 }
 
-func (w *MemWorld) PutTradeOffer(o *game.TradeOffer) { w.offers[o.ID] = o }
-func (w *MemWorld) DeleteTradeOffer(id string)       { delete(w.offers, id) }
+func (w *MemWorld) TradeOffersFrom(originID string) []*game.TradeOffer {
+	bucket := w.offersByOrigin[originID]
+	out := make([]*game.TradeOffer, 0, len(bucket))
+	for _, o := range bucket {
+		out = append(out, o)
+	}
+	return out
+}
+
+func (w *MemWorld) PutTradeOffer(o *game.TradeOffer) {
+	if old, ok := w.originOfOffer[o.ID]; ok && old != o.OriginID {
+		delete(w.offersByOrigin[old], o.ID)
+		if len(w.offersByOrigin[old]) == 0 {
+			delete(w.offersByOrigin, old)
+		}
+	}
+	w.offers[o.ID] = o
+	w.originOfOffer[o.ID] = o.OriginID
+	w.indexOffer(o)
+}
+
+func (w *MemWorld) DeleteTradeOffer(id string) {
+	if origin, ok := w.originOfOffer[id]; ok {
+		delete(w.offersByOrigin[origin], id)
+		if len(w.offersByOrigin[origin]) == 0 {
+			delete(w.offersByOrigin, origin)
+		}
+		delete(w.originOfOffer, id)
+	}
+	delete(w.offers, id)
+}
+
+func (w *MemWorld) indexOffer(o *game.TradeOffer) {
+	if w.offersByOrigin[o.OriginID] == nil {
+		w.offersByOrigin[o.OriginID] = map[string]*game.TradeOffer{}
+	}
+	w.offersByOrigin[o.OriginID][o.ID] = o
+}
 
 func (w *MemWorld) AddNews(n *game.NewsItem) {
 	n.ID = w.NewID("news")

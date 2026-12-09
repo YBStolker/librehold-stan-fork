@@ -49,9 +49,10 @@ type World interface {
 	ScheduledSendsOf(owner PlayerID) []*ScheduledSend // sorted by (SendAt, ID)
 	PutScheduledSend(s *ScheduledSend)
 	DeleteScheduledSend(id string)
-	TradeOffer(id string) *TradeOffer // stored offers only; nil if none
-	AllTradeOffers() []*TradeOffer    // unsorted
-	PutTradeOffer(o *TradeOffer)      // insert a new offer
+	TradeOffer(id string) *TradeOffer              // stored offers only; nil if none
+	AllTradeOffers() []*TradeOffer                 // unsorted; loaded once per unit of work
+	TradeOffersFrom(originID string) []*TradeOffer // posted from that village, unsorted
+	PutTradeOffer(o *TradeOffer)                   // insert a new offer
 	DeleteTradeOffer(id string)
 
 	AddNews(n *NewsItem)        // assigns ID

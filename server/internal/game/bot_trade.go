@@ -57,13 +57,18 @@ func botTradeMaxCostFrom(o *TradeOffer) float64 {
 // replaying a log has to reach the same state, so the order is pinned here rather than left to the map.
 func boardOffers(w World) []*TradeOffer {
 	offers := w.AllTradeOffers()
+	sortOffers(offers)
+	return offers
+}
+
+// sortOffers pins the order the planners see, including the origin lookups used for one village's own posts.
+func sortOffers(offers []*TradeOffer) {
 	sort.Slice(offers, func(i, j int) bool {
 		if offers[i].CreatedAt != offers[j].CreatedAt {
 			return offers[i].CreatedAt < offers[j].CreatedAt
 		}
 		return offers[i].ID < offers[j].ID
 	})
-	return offers
 }
 
 // PlanTrading runs before the economy planners so a bot short of a resource can fix it before it spends what it
@@ -89,9 +94,11 @@ func PlanTrading(w World, botID PlayerID, v *Village) {
 // of the very resource it is offering, it no longer needs what it asked for, or the village became balanced enough
 // that the deal is pointless. The reserved share comes home with the cancel. Returns whether a post was withdrawn.
 func withdrawStaleOffer(w World, botID PlayerID, v *Village) bool {
+	offers := w.TradeOffersFrom(v.ID)
+	sortOffers(offers)
 	var stale *TradeOffer
-	for _, o := range boardOffers(w) {
-		if o.OriginID != v.ID || !tradeOfferReady(w, o) || o.FromID != botID {
+	for _, o := range offers {
+		if !tradeOfferReady(w, o) || o.FromID != botID {
 			continue
 		}
 		if offerStillFits(v, o) {
@@ -146,8 +153,8 @@ func tradeAllowed(w World, botID PlayerID) bool {
 // what that share is worth at the bot's going rate for the missing resource.
 func postWant(w World, botID PlayerID, v *Village) {
 	// One post per village at a time; a fresh one simply waits for the old one to settle or lapse.
-	for _, o := range boardOffers(w) {
-		if o.OriginID == v.ID && tradeOfferReady(w, o) {
+	for _, o := range w.TradeOffersFrom(v.ID) {
+		if tradeOfferReady(w, o) {
 			return
 		}
 	}

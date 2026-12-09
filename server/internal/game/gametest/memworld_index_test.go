@@ -120,4 +120,21 @@ func TestCloneKeepsItsIndexesToItself(t *testing.T) {
 	if len(w.Commands()) != commands {
 		t.Fatalf("original has %d commands, had %d", len(w.Commands()), commands)
 	}
+
+	// Offers live in an origin index too, and a unit of work must not change the original's board through it.
+	owner := w.Players()[0]
+	origin := owner.VillageIDs[0]
+	w.PutTradeOffer(&game.TradeOffer{ID: "to_keep", FromID: owner.ID, OriginID: origin})
+	c = w.Clone()
+	c.PutTradeOffer(&game.TradeOffer{ID: "to_clone", FromID: owner.ID, OriginID: origin})
+	c.DeleteTradeOffer("to_keep")
+	if w.TradeOffer("to_keep") == nil || w.TradeOffer("to_clone") != nil {
+		t.Fatal("the clone changed the original's offers")
+	}
+	if got := w.TradeOffersFrom(origin); len(got) != 1 || got[0].ID != "to_keep" {
+		t.Fatalf("the original's offers from %s: %+v", origin, got)
+	}
+	if got := c.TradeOffersFrom(origin); len(got) != 1 || got[0].ID != "to_clone" {
+		t.Fatalf("the clone's offers from %s: %+v", origin, got)
+	}
 }

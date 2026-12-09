@@ -115,14 +115,18 @@ type uow struct {
 	intel      idmap[intelKey, game.Intel]
 	sends      idmap[string, game.ScheduledSend]
 	offers     idmap[string, game.TradeOffer]
-	reports    idmap[reportKey, game.Report]
-	newReports map[game.PlayerID][]*game.Report
-	news       []*game.NewsItem
-	conquests  []game.Conquest
-	public     []game.PublicEvent
-	battleAt   time.Time // the newest NoteBattle of this unit of work; zero when none
-	actions    []game.LoggedAction
-	timeline   []game.TimelineEntry
+	// allOffers is the single board load per unit of work; offersByOrigin then answers the per-village checks.
+	allOffers      bool
+	offersByOrigin map[string]map[string]*game.TradeOffer
+	originOfOffer  map[string]string
+	reports        idmap[reportKey, game.Report]
+	newReports     map[game.PlayerID][]*game.Report
+	news           []*game.NewsItem
+	conquests      []game.Conquest
+	public         []game.PublicEvent
+	battleAt       time.Time // the newest NoteBattle of this unit of work; zero when none
+	actions        []game.LoggedAction
+	timeline       []game.TimelineEntry
 
 	eventOverlay map[string]*int64 // read-only: scheduled (time) or unscheduled (nil) keys
 	scheduled    bool
@@ -148,6 +152,7 @@ func loadUow(ctx context.Context, tx pgx.Tx, worldID int64, readOnly bool) (*uow
 		brains: idmap[string, game.BotBrain]{}, humans: idmap[string, game.HumanState]{},
 		commands: idmap[string, game.Command]{}, intel: idmap[intelKey, game.Intel]{},
 		sends: idmap[string, game.ScheduledSend]{}, offers: idmap[string, game.TradeOffer]{},
+		offersByOrigin: map[string]map[string]*game.TradeOffer{}, originOfOffer: map[string]string{},
 		reports:    idmap[reportKey, game.Report]{},
 		newReports: map[game.PlayerID][]*game.Report{}, eventOverlay: map[string]*int64{},
 		touched: map[game.PlayerID]bool{}}

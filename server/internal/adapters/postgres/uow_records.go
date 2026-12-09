@@ -230,16 +230,10 @@ func (u *uow) TradeOffer(id string) *game.TradeOffer {
 	return loadOne(u, u.offers, "trade_offers", "id", id)
 }
 
+// AllTradeOffers loads the board once per unit of work, like Players, so later merchant checks and state loads do
+// not query every offer again.
 func (u *uow) AllTradeOffers() []*game.TradeOffer {
-	rows, err := u.tx.Query(u.ctx, `select id, data from trade_offers where world_id = $1`, u.row.ID)
-	u.must(err)
-	for rows.Next() {
-		var id string
-		var data []byte
-		u.must(rows.Scan(&id, &data))
-		track(u.offers, id, data)
-	}
-	u.must(rows.Err())
+	u.loadOffers()
 	var out []*game.TradeOffer
 	for _, e := range u.offers {
 		if e.v != nil {
@@ -249,11 +243,63 @@ func (u *uow) AllTradeOffers() []*game.TradeOffer {
 	return out
 }
 
-func (u *uow) PutTradeOffer(o *game.TradeOffer) { u.offers.put(o.ID, o) }
+func (u *uow) TradeOffersFrom(originID string) []*game.TradeOffer {
+	u.loadOffers()
+	bucket := u.offersByOrigin[originID]
+	out := make([]*game.TradeOffer, 0, len(bucket))
+	for _, o := range bucket {
+		out = append(out, o)
+	}
+	return out
+}
+
+func (u *uow) loadOffers() {
+	if u.allOffers {
+		return
+	}
+	rows, err := u.tx.Query(u.ctx, `select id, data from trade_offers where world_id = $1`, u.row.ID)
+	u.must(err)
+	for rows.Next() {
+		var id string
+		var data []byte
+		u.must(rows.Scan(&id, &data))
+		if o := track(u.offers, id, data); o != nil {
+			u.indexOffer(o)
+		}
+	}
+	u.must(rows.Err())
+	u.allOffers = true
+}
+
+func (u *uow) indexOffer(o *game.TradeOffer) {
+	if u.offersByOrigin[o.OriginID] == nil {
+		u.offersByOrigin[o.OriginID] = map[string]*game.TradeOffer{}
+	}
+	u.offersByOrigin[o.OriginID][o.ID] = o
+	u.originOfOffer[o.ID] = o.OriginID
+}
+
+func (u *uow) PutTradeOffer(o *game.TradeOffer) {
+	if old, ok := u.originOfOffer[o.ID]; ok && old != o.OriginID {
+		delete(u.offersByOrigin[old], o.ID)
+		if len(u.offersByOrigin[old]) == 0 {
+			delete(u.offersByOrigin, old)
+		}
+	}
+	u.offers.put(o.ID, o)
+	u.indexOffer(o)
+}
 
 func (u *uow) DeleteTradeOffer(id string) {
 	if u.TradeOffer(id) != nil {
 		u.offers[id].v = nil
+	}
+	if origin, ok := u.originOfOffer[id]; ok {
+		delete(u.offersByOrigin[origin], id)
+		if len(u.offersByOrigin[origin]) == 0 {
+			delete(u.offersByOrigin, origin)
+		}
+		delete(u.originOfOffer, id)
 	}
 }
 

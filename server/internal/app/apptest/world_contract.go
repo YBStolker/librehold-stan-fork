@@ -923,6 +923,59 @@ func RunWorldStoreContract(t *testing.T, newBackend func(t *testing.T) WorldBack
 		})
 	})
 
+	t.Run("TestTradeOffersByOrigin", func(t *testing.T) {
+		s := newStore(t)
+		id := createWorld(t, s, 2)
+		var v1, v2 string
+		read(t, s, id, func(w app.WorldTx) {
+			players := w.Players()
+			v1, v2 = players[0].VillageIDs[0], players[1].VillageIDs[0]
+		})
+		offerIDs := func(offers []*game.TradeOffer) []string {
+			out := make([]string, len(offers))
+			for i, o := range offers {
+				out[i] = o.ID
+			}
+			slices.Sort(out)
+			return out
+		}
+		run(t, s, id, func(w app.WorldTx) error {
+			players := w.Players()
+			w.PutTradeOffer(&game.TradeOffer{ID: "to_a", FromID: players[0].ID, OriginID: v1})
+			w.PutTradeOffer(&game.TradeOffer{ID: "to_b", FromID: players[0].ID, OriginID: v1})
+			w.PutTradeOffer(&game.TradeOffer{ID: "to_c", FromID: players[1].ID, OriginID: v2})
+			// The same unit of work sees its own unflushed offers, both in the origin index and in the whole board.
+			if got := offerIDs(w.TradeOffersFrom(v1)); !slices.Equal(got, []string{"to_a", "to_b"}) {
+				t.Errorf("unflushed offers from %s: %v", v1, got)
+			}
+			if got := offerIDs(w.AllTradeOffers()); !slices.Equal(got, []string{"to_a", "to_b", "to_c"}) {
+				t.Errorf("unflushed board: %v", got)
+			}
+			return nil
+		})
+		run(t, s, id, func(w app.WorldTx) error {
+			if got := offerIDs(w.TradeOffersFrom(v2)); !slices.Equal(got, []string{"to_c"}) {
+				t.Errorf("offers from %s after commit: %v", v2, got)
+			}
+			w.DeleteTradeOffer("to_b")
+			if got := offerIDs(w.TradeOffersFrom(v1)); !slices.Equal(got, []string{"to_a"}) {
+				t.Errorf("offers from %s after a delete: %v", v1, got)
+			}
+			if got := offerIDs(w.AllTradeOffers()); !slices.Equal(got, []string{"to_a", "to_c"}) {
+				t.Errorf("board after a delete: %v", got)
+			}
+			return nil
+		})
+		read(t, s, id, func(w app.WorldTx) {
+			if w.TradeOffer("to_b") != nil {
+				t.Error("the deleted offer is still stored")
+			}
+			if got := offerIDs(w.TradeOffersFrom(v1)); !slices.Equal(got, []string{"to_a"}) {
+				t.Errorf("stored offers from %s: %v", v1, got)
+			}
+		})
+	})
+
 	t.Run("TestJoinedHumanIsAMember", func(t *testing.T) {
 		s := newStore(t)
 		id := createWorld(t, s, 2)

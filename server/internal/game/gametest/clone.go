@@ -71,6 +71,13 @@ func (w *MemWorld) Clone() *MemWorld {
 	}
 	c.intel = cloneMap(w.intel)
 	c.scheduled = cloneMap(w.scheduled)
+	c.offers = cloneMap(w.offers)
+	c.offersByOrigin = map[string]map[string]*game.TradeOffer{}
+	c.originOfOffer = make(map[string]string, len(c.offers))
+	for _, o := range c.offers {
+		c.originOfOffer[o.ID] = o.OriginID
+		c.indexOffer(o)
+	}
 	c.news = make([]*game.NewsItem, len(w.news))
 	for i, n := range w.news {
 		c.news[i] = cloneJSON(n)

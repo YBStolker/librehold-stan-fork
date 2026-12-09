@@ -47,11 +47,11 @@ func sameOwner(w World, a, b string) bool {
 // MerchantsInTransit is every merchant of the village that is spoken for: those carrying a shipment and those held
 // against an offer it still has on the board, which is why posting an offer costs merchants before anyone accepts.
 func MerchantsInTransit(w World, villageID string) int {
-	return merchantsInTransit(w, villageID, w.AllTradeOffers())
+	return merchantsInTransit(w, villageID, w.TradeOffersFrom(villageID))
 }
 
-// merchantsInTransit is MerchantsInTransit for a caller that already loaded the board, so a batch of posts does not
-// query it once per copy.
+// merchantsInTransit is MerchantsInTransit for a caller that already loaded the village's offers, so a batch of
+// posts does not query them once per copy.
 func merchantsInTransit(w World, villageID string, offers []*TradeOffer) int {
 	n := 0
 	for _, c := range w.CommandsHome(villageID) {
