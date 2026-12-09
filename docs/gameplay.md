@@ -147,7 +147,8 @@ poster's village gives, and what the taker brings back.
   time. A village may keep `PublicPerVillage` (6) *different* deals out, so a player's cap is that times their village count;
   **copies of a deal already on the board are free of that cap**, so one deal can be split into many copies and several takers
   can each pick up a piece. There is no world-wide limit on the board. Posting reserves the give side on the spot, so the
-  village must hold it.
+  village must hold it. One `create-trade-offer` order can ask for several copies (`copies`): the server posts as many as the
+  village can pay for and has free merchants for, all at one timestamp, and leaves the rest refused.
 - Storage: one migration, `0017_trade_offers.sql`, purely additive — the table plus one index and nothing else. The
   trade settings live in the existing `worlds.config` jsonb and the settlement marker in `commands.data`, so no other
   schema changes and no backfill. Migrations run at boot (`postgres.Migrate` in `cmd/server/main.go`), so an existing
@@ -183,7 +184,8 @@ poster's village gives, and what the taker brings back.
 
 The market screen shows board and own offers with accept/withdraw actions and the post form. Both offer lists group
 identical deals (same sender, same delivery, same amounts) into one row with a count; on your own row a withdraw-count
-box takes back that many copies at a time (`cancel-trade-offer`, once per copy). The global board is
+box takes back that many copies at a time in one `cancel-trade-offer` order (`ids`), skipping any that are already gone.
+The global board is
 a filterable table (player search, player or bot poster, the resource it offers and the resource it wants, max delivery
 time, minimum ratio, sort) paged ten rows at a time, with a take-N input per row. Bots trade too (`bot_trade.go`): a bot
 short of one resource posts a public offer for it priced by how badly it needs it — a ratio of 1.15 while it is only

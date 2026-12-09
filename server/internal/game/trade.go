@@ -1,6 +1,7 @@
 package game
 
 import (
+	"math"
 	"sort"
 	"strconv"
 )
@@ -28,9 +29,23 @@ func tradeOfferReady(w World, o *TradeOffer) bool { return o != nil && o.Expires
 // hasMarket is the building gate both sides of a deal must clear (a level 1 market).
 func hasMarket(v *Village) bool { return v != nil && v.Buildings[BMarket] >= 1 }
 
-// CreateTradeOffer posts an offer from one of the actor's villages. The "give" resources are set aside from
-// the origin village now, so nobody can spend them while the offer is out; a cancel or the expiry hands them back.
+// CreateTradeOffer posts one offer from one of the actor's villages. It is the single-copy case of
+// CreateTradeOffers; the "give" resources are set aside from the origin village now, so nobody can spend them
+// while the offer is out, and a cancel or the expiry hands them back.
 func CreateTradeOffer(w World, actor PlayerID, in TradeOfferInput) (*TradeOffer, error) {
+	offers, err := CreateTradeOffers(w, actor, in, 1)
+	if err != nil {
+		return nil, err
+	}
+	return offers[0], nil
+}
+
+// CreateTradeOffers posts up to `copies` identical copies of one offer in a single unit of work. The board cap,
+// the village's resources and its free merchants decide how many actually go up: it posts as many as fit and
+// returns them, so a request for ten copies with room for six leaves six on the board. When not even one fits,
+// the reasons come back as blockers and nothing is reserved. The copies are created in one unit of work at one
+// timestamp, so no taker can slip in between them.
+func CreateTradeOffers(w World, actor PlayerID, in TradeOfferInput, copies int) ([]*TradeOffer, error) {
 	if !w.Config().TradingEnabled {
 		return nil, Blocked("create-trade-offer", Blocker{"kind": "tradingOff"})
 	}
@@ -40,6 +55,12 @@ func CreateTradeOffer(w World, actor PlayerID, in TradeOfferInput) (*TradeOffer,
 	}
 	give := cleanAmount(in.Give)
 	want := cleanAmount(in.Want)
+	if copies < 1 {
+		copies = 1
+	}
+	delivery := normalizeDelivery(in.MaxDeliveryMs)
+	offers := w.AllTradeOffers()
+	known, active := postsAt(offers, w, actor, origin.ID, dealKey(origin.ID, give, want, delivery))
 
 	var blockers []Blocker
 	switch {
@@ -63,54 +84,77 @@ func CreateTradeOffer(w World, actor PlayerID, in TradeOfferInput) (*TradeOffer,
 	// Every post books, copies included: each copy a taker picks up ships its own haul, so a shared booking would
 	// let a village promise more than its market can carry. The board cap counts distinct deals only, so that — not
 	// the merchant pool — is what stops a village filling itself up with copies.
-	known := isKnownPost(w, actor, in, give, want)
-	reserved := 0
+	reserved, free := 0, 0
 	if SumResources(give) > 0 {
 		reserved = MerchantsNeeded(give)
+		total := MerchantsTotal(origin)
+		free = max(0, total-merchantsInTransit(w, origin.ID, offers))
 		switch {
-		case reserved > MerchantsTotal(origin):
-			blockers = append(blockers, Blocker{"kind": "marketTooSmall", "needed": reserved, "total": MerchantsTotal(origin)})
-		case reserved > MerchantsAvailable(w, origin):
-			blockers = append(blockers, Blocker{"kind": "merchants", "needed": reserved, "available": MerchantsAvailable(w, origin)})
+		case reserved > total:
+			blockers = append(blockers, Blocker{"kind": "marketTooSmall", "needed": reserved, "total": total})
+		case reserved > free:
+			blockers = append(blockers, Blocker{"kind": "merchants", "needed": reserved, "available": free})
 		}
 	}
-	if !known && activeOffersAt(w, actor, in.OriginID) >= TradeBalance.PublicPerVillage {
+	if !known && active >= TradeBalance.PublicPerVillage {
 		blockers = append(blockers, Blocker{"kind": "boardFull"})
 	}
 	if len(blockers) > 0 {
 		return nil, Blocked("create-trade-offer", blockers...)
 	}
 
-	now := w.Now()
-	// Set the giver's share aside before the offer goes up; a cancel or the expiry hands it back.
-	if SumResources(give) > 0 {
-		SubtractResources(&origin.Resources, give)
+	// Every copy needs the same share of resources and the same merchants. The one-copy checks above passed, so
+	// the smallest of these bounds is the number that fits; the loop below never walks a request larger than that.
+	n := copies
+	for _, r := range ResourceIDs {
+		if g := give.Get(r); g > 0 {
+			n = min(n, int(math.Floor(origin.Resources.Get(r)/g)))
+		}
 	}
-	o := &TradeOffer{ID: w.NewID("to"), FromID: actor, OriginID: in.OriginID,
-		Give: give, Want: want, Reserved: reserved, MaxDeliveryMs: normalizeDelivery(in.MaxDeliveryMs),
-		ExpiresAt: now + TradeOfferExpiryMs(w.Config()), CreatedAt: now}
-	w.PutTradeOffer(o)
-	w.Schedule("tradeExpire:"+o.ID, o.ExpiresAt)
+	if reserved > 0 {
+		n = min(n, free/reserved)
+	}
+	if n < 1 {
+		return nil, Blocked("create-trade-offer", Blocker{"kind": "resources"})
+	}
+
+	now := w.Now()
+	// Set the giver's share aside before the offers go up; a cancel or the expiry hands it back.
+	if SumResources(give) > 0 {
+		SubtractResources(&origin.Resources, scaleResources(give, float64(n)))
+	}
+	out := make([]*TradeOffer, 0, n)
+	for i := 0; i < n; i++ {
+		o := &TradeOffer{ID: w.NewID("to"), FromID: actor, OriginID: in.OriginID,
+			Give: give, Want: want, Reserved: reserved, MaxDeliveryMs: delivery,
+			ExpiresAt: now + TradeOfferExpiryMs(w.Config()), CreatedAt: now}
+		w.PutTradeOffer(o)
+		w.Schedule("tradeExpire:"+o.ID, o.ExpiresAt)
+		out = append(out, o)
+	}
 	Touch(w, origin)
-	return o, nil
+	return out, nil
 }
 
-// activeOffersAt counts the distinct posts one village has out. The cap is per origin village because it is that
-// village's merchants that deliver, so owning more villages adds slots per village rather than raising a pool they
-// all share. Copies of one deal count once: they are the same offer, however many takers they are meant for.
-func activeOffersAt(w World, actor PlayerID, originID string) int {
+// postsAt scans one already-loaded offer list for the two facts a post needs: whether the same deal is already
+// out, and how many distinct deals this village has. Loading the list once matters for a batch, which would
+// otherwise scan the whole board on every copy on Postgres.
+func postsAt(offers []*TradeOffer, w World, actor PlayerID, originID, key string) (known bool, active int) {
 	seen := make(map[string]bool)
-	n := 0
-	for _, o := range w.AllTradeOffers() {
-		if o.FromID != actor || o.OriginID != originID || !tradeOfferReady(w, o) {
+	for _, o := range offers {
+		if o.FromID != actor || !tradeOfferReady(w, o) {
 			continue
 		}
-		if key := postKey(o); !seen[key] {
-			seen[key] = true
-			n++
+		k := postKey(o)
+		if k == key {
+			known = true
+		}
+		if o.OriginID == originID && !seen[k] {
+			seen[k] = true
+			active++
 		}
 	}
-	return n
+	return known, active
 }
 
 // dealKey is the one identity of a deal, used both for "is this a copy of something already out" (so free of the
@@ -128,17 +172,6 @@ func postAmounts(r Resources) string {
 		strconv.FormatFloat(r.Iron, 'f', -1, 64)
 }
 
-// isKnownPost reports whether an identical deal is already on the board, which would make a new copy free of the cap.
-func isKnownPost(w World, actor PlayerID, in TradeOfferInput, give, want Resources) bool {
-	key := dealKey(in.OriginID, give, want, normalizeDelivery(in.MaxDeliveryMs))
-	for _, o := range w.AllTradeOffers() {
-		if o.FromID == actor && tradeOfferReady(w, o) && postKey(o) == key {
-			return true
-		}
-	}
-	return false
-}
-
 // normalizeDelivery clamps a posted delivery limit to the world's band and treats 0 as unlimited.
 func normalizeDelivery(ms int64) int64 {
 	if ms <= 0 {
@@ -153,18 +186,57 @@ func normalizeDelivery(ms int64) int64 {
 	return ms
 }
 
-// CancelTradeOffer withdraws an offer the actor posted; the set-aside share goes back to its village.
+// CancelTradeOffer withdraws one offer the actor posted; the set-aside share goes back to its village.
 func CancelTradeOffer(w World, actor PlayerID, id string) error {
-	// Deliberately not gated on TradingEnabled: withdrawing is how a player takes their resources back after the host
-	// switches trading off, so it has to keep working.
-	o := w.TradeOffer(id)
-	if o == nil || o.FromID != actor {
-		return NotOwner("cancel-trade-offer")
+	return CancelTradeOffers(w, actor, []string{id})
+}
+
+// CancelTradeOffers withdraws every listed offer the actor still owns in one unit of work, handing each share back.
+// An offer taken or expired since the screen loaded is skipped rather than blocking the rest of the batch; the first
+// refusal is returned only when none of the ids could be withdrawn. Deliberately not gated on TradingEnabled:
+// withdrawing is how a player takes their resources back after the host switches trading off, so it has to keep
+// working.
+func CancelTradeOffers(w World, actor PlayerID, ids []string) error {
+	// One id is a single-row lookup; a real batch loads the board once instead of querying every id on Postgres.
+	var board map[string]*TradeOffer
+	if len(ids) > 1 {
+		board = make(map[string]*TradeOffer, len(ids))
+		for _, o := range w.AllTradeOffers() {
+			board[o.ID] = o
+		}
 	}
-	w.DeleteTradeOffer(id)
-	w.Unschedule("tradeExpire:" + id)
-	refundReserved(w, o)
-	return nil
+	cancelled := 0
+	var firstErr error
+	seen := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		var o *TradeOffer
+		if board != nil {
+			o = board[id]
+		} else {
+			o = w.TradeOffer(id)
+		}
+		if o == nil || o.FromID != actor {
+			if firstErr == nil {
+				firstErr = NotOwner("cancel-trade-offer")
+			}
+			continue
+		}
+		w.DeleteTradeOffer(id)
+		w.Unschedule("tradeExpire:" + id)
+		refundReserved(w, o)
+		cancelled++
+	}
+	if cancelled > 0 {
+		return nil
+	}
+	if firstErr != nil {
+		return firstErr
+	}
+	return NotOwner("cancel-trade-offer")
 }
 
 // AcceptTradeOffer settles one deal: the taker's chosen village takes in what From gives and sends back what it

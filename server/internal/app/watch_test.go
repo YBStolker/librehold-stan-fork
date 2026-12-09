@@ -221,6 +221,9 @@ func TestSpectatorOrdersRefused(t *testing.T) {
 		if name == "accept-trade-offer" {
 			body = `{"offerId":"nie_ma"}`
 		}
+		if name == "cancel-trade-offer" {
+			body = `{"id":"nie_ma"}`
+		}
 		if _, err := g.f.svc.Order(ctx, hoster, g.id, name, json.RawMessage(body)); !errors.Is(err, app.ErrNotMember) {
 			t.Fatalf("order %s by the host: %v", name, err)
 		}

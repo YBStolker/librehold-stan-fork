@@ -16,10 +16,6 @@ import { TRADE_BALANCE } from '../../data/world.config';
 import { ResourceList } from '../components/ResourceList';
 import { MovementsSection } from './MovementsPanel';
 
-/** The most identical copies one post may create. Each copy is a separate order, so this bounds the work a single
- * click can ask of the server; it also keeps the form honest about an accidental extra zero. */
-const POST_COPIES_MAX = 50;
-
 function blockerText(b: TradeBlocker): string {
   switch (b.kind) {
     case 'noMarket': return t('market.noMarket');
@@ -160,7 +156,7 @@ function OfferRow({ group, villageId, showOrigin }: { group: OfferGroup; village
                   className="w-12 px-1 border border-wood-border rounded bg-white/50 tabular-nums text-right"
                   onValue={(n) => setWithdrawing(n)} />
               )}
-              <button className="btn" onClick={() => group.ids.slice(0, withdrawCount).forEach((id) => cancelOffer(id))}>
+              <button className="btn" onClick={() => cancelOffer(group.ids.slice(0, withdrawCount))}>
                 {available > 1 ? t('market.withdrawMany', { n: withdrawCount }) : t('market.withdraw')}
               </button>
             </>
@@ -184,22 +180,7 @@ function OffersPanel({ villageId }: { villageId: string }) {
   if (!game) return null;
   const g = game;
 
-  /** Posts the deal `n` times: identical copies, so several takers can each take a smaller piece. Each goes through
-   * the ordinary create order, so the cap and the resource reservation apply to every copy on its own; a refusal
-   * stops the run, since every later copy would be refused for the same reason. */
   const [postedMsg, setPostedMsg] = useState('');
-  const postMany = async (n: number) => {
-    const args = {
-      originId: villageId,
-      give: form.give, want: form.want, maxDeliveryMs: Math.round(form.maxHours * 3_600_000),
-    };
-    let done = 0;
-    for (let i = 0; i < n; i++) {
-      if (await createOffer(args)) break;
-      done++;
-    }
-    setPostedMsg(done === n ? '' : t('market.postedSome', { done, n }));
-  };
   const setGive = (r: Resource, n: number) => setForm((f) => ({ ...f, give: { ...f.give, [r]: Math.max(0, Math.floor(n) || 0) } }));
   const setWant = (r: Resource, n: number) => setForm((f) => ({ ...f, want: { ...f.want, [r]: Math.max(0, Math.floor(n) || 0) } }));
 
@@ -209,16 +190,31 @@ function OffersPanel({ villageId }: { villageId: string }) {
 
   // One post may go up several times, so several takers can each take a smaller piece. The cap counts *distinct*
   // deals of this village (server: PublicPerVillage per origin), so more copies of a deal already out are free of
-  // it — mirror that here so the form does not block a legitimate copy.
-  // Bounded: every copy is its own order, so an accidental "1000" would fire a thousand serial requests. No rule
-  // caps this otherwise (copies are free of the cap), so the form has to.
-  const copies = Math.min(POST_COPIES_MAX, Math.max(1, Math.floor(form.copies) || 1));
+  // it — mirror that here so the form does not block a legitimate copy. The server posts as many copies as the
+  // village can pay for and has merchants for, so the form has no ceiling of its own.
+  const copies = Math.max(1, Math.floor(form.copies) || 1);
   // The delivery limit is part of a deal's identity on the server (dealKey), so a different limit is a new post:
   // leaving it out here would promise a free copy of a post the server counts against the cap.
   const deliveryMs = normalizeDelivery(Math.round(form.maxHours * 3_600_000));
   const sameDeal = (o: TradeOffer) => o.fromId === HUMAN_ID && o.originId === villageId
     && o.maxDeliveryMs === deliveryMs
     && RESOURCES.every((r) => o.give[r] === form.give[r] && o.want[r] === form.want[r]);
+  /** How many copies of this exact deal my village has up, read from the freshest state the server sent. */
+  const countSameDeal = () => useGameStore.getState().game?.tradeOffers.filter(sameDeal).length ?? 0;
+  /** Posts the deal `n` times in one order: the server puts up as many copies as the village's resources and free
+   * merchants allow, so a shortfall shows up as "posted k of n" instead of stopping halfway through a run. */
+  const postMany = async (n: number) => {
+    const before = countSameDeal();
+    const err = await createOffer({
+      originId: villageId,
+      give: form.give, want: form.want,
+      maxDeliveryMs: Math.round(form.maxHours * 3_600_000),
+      copies: n,
+    });
+    if (err) { setPostedMsg(''); return; }
+    const done = Math.min(n, Math.max(0, countSameDeal() - before));
+    setPostedMsg(done === n ? '' : t('market.postedSome', { done, n }));
+  };
   // Same key the server counts (postKey: amounts, delivery limit), kept to this village because its merchants
   // deliver and so its own posts are what fill its slots.
   const myDeals = new Set(g.tradeOffers.filter((o) => o.fromId === HUMAN_ID && o.originId === villageId)
@@ -228,13 +224,14 @@ function OffersPanel({ villageId }: { villageId: string }) {
   /** The refusal a new deal meets once this village's slots are taken; a copy of a deal already out is still free. */
   const capText = t('market.boardFullHint', { max: TRADE_BALANCE.publicPerVillage });
   if (atCap && !freeCopies) postBlockers.push(capText);
-  // Every copy reserves its share up front, so the village must hold the whole batch at once.
+  // At least one copy must fit: the server posts whatever number the village can pay for and has merchants for.
+  // Asking for more is allowed; the copies that do not fit come back as the posted count.
   const village = g.villages[villageId];
-  if (village && RESOURCES.some((r) => form.give[r] * 1 > Math.floor(village.resources[r]))) {
+  if (village && RESOURCES.some((r) => form.give[r] > Math.floor(village.resources[r]))) {
     postBlockers.push(t('market.notEnoughGiven'));
   }
-  // Posting books the merchants that will carry the give side, so it needs them free just like shipping does. Copies
-  // book their own, since each one a taker picks up is its own haul.
+  // Posting books the merchants that will carry the give side, so one copy needs them free just like shipping does.
+  // Copies book their own, since each one a taker picks up is its own haul.
   if (village) {
     const need = merchantsNeeded(form.give);
     const free = merchantsAvailable(g, village);
@@ -301,7 +298,7 @@ function OffersPanel({ villageId }: { villageId: string }) {
           </div>
           <label className="inline-flex items-center gap-1.5">
             {t('market.postHowMany')}{' '}
-            <NumberInput min={1} max={POST_COPIES_MAX} step={1}
+            <NumberInput min={1} step={1}
               className="w-14 px-1 border border-wood-border rounded bg-white/50 tabular-nums"
               value={form.copies} onValue={(n) => setForm((f) => ({ ...f, copies: n }))} />
             {freeCopies && <span className="text-muted text-[11px]">{t('market.copiesFree')}</span>}

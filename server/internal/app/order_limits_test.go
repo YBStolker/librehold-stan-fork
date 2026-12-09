@@ -45,12 +45,13 @@ func TestOrderRefusesAHugeRecruitCountAtOnce(t *testing.T) {
 func TestOrderRefusesLongIDLists(t *testing.T) {
 	f := newFixture(t)
 	for name, body := range map[string]string{
-		"mass-build":        `{"villageIds":` + ids(app.MaxOrderIDs+1) + `,"building":"wood"}`,
-		"mass-recruit":      `{"villageIds":` + ids(app.MaxOrderIDs+1) + `,"unit":"spear","upTo":1}`,
-		"set-auto-farm":     `{"enabled":true,"villageIds":` + ids(app.MaxOrderIDs+1) + `}`,
-		"mark-reports-read": `{"ids":` + ids(app.MaxOrderIDs+1) + `,"read":true}`,
-		"snipe":             `{"commandIds":` + ids(app.MaxOrderIDs+1) + `,"fromVillageId":"v:0:0","units":{}}`,
-		"save-group":        `{"name":"g","villageIds":` + ids(app.MaxOrderIDs+1) + `}`,
+		"mass-build":         `{"villageIds":` + ids(app.MaxOrderIDs+1) + `,"building":"wood"}`,
+		"mass-recruit":       `{"villageIds":` + ids(app.MaxOrderIDs+1) + `,"unit":"spear","upTo":1}`,
+		"set-auto-farm":      `{"enabled":true,"villageIds":` + ids(app.MaxOrderIDs+1) + `}`,
+		"mark-reports-read":  `{"ids":` + ids(app.MaxOrderIDs+1) + `,"read":true}`,
+		"snipe":              `{"commandIds":` + ids(app.MaxOrderIDs+1) + `,"fromVillageId":"v:0:0","units":{}}`,
+		"save-group":         `{"name":"g","villageIds":` + ids(app.MaxOrderIDs+1) + `}`,
+		"cancel-trade-offer": `{"ids":` + ids(app.MaxOrderIDs+1) + `}`,
 	} {
 		_, err := f.svc.Order(context.Background(), f.acct, f.world, name, json.RawMessage(body))
 		var ve *app.ErrValidation

@@ -377,11 +377,15 @@ describe('posting a deal several times', () => {
     return { panel, nums, submit };
   };
 
-  it('posts the deal once per copy, and labels the button with the count', async () => {
+  it('posts every copy of the deal in one order, and labels the button with the count', async () => {
     const sent: unknown[] = [];
-    // The order answers with the fresh state, like the real server, so the loop can post the next copy.
+    // The order answers with the fresh state, like the real server, and shows the copies it put up.
     stubServer(g, { routes: { 'POST /api/v1/worlds/1/orders/create-trade-offer': (body) => {
       sent.push(body);
+      g.tradeOffers.push(...Array.from({ length: 4 }, (_, i) => offer({
+        id: `new${i}`, fromId: HUMAN_ID, originId: home.id,
+        give: { wood: 20, clay: 0, iron: 0 }, want: { wood: 0, clay: 0, iron: 16 },
+      })));
       return { status: 200, body: stateFixture(g) };
     } } });
     await useGameStore.getState().boot();
@@ -394,12 +398,50 @@ describe('posting a deal several times', () => {
     expect(submit().textContent).toBe('Post 4 offers');
 
     fireEvent.click(submit());
-    await vi.waitFor(() => expect(sent).toHaveLength(4));
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    const body = sent[0] as { copies: number; give: { wood: number }; want: { iron: number } };
+    expect(body.copies).toBe(4);
     // Every copy is the same deal, which is the point: several takers can each take a piece.
-    for (const body of sent) {
-      expect((body as { give: { wood: number } }).give.wood).toBe(20);
-      expect((body as { want: { iron: number } }).want.iron).toBe(16);
-    }
+    expect(body.give.wood).toBe(20);
+    expect(body.want.iron).toBe(16);
+  });
+
+  it('lets a post ask for more than fifty copies', async () => {
+    const sent: unknown[] = [];
+    stubServer(g, { routes: { 'POST /api/v1/worlds/1/orders/create-trade-offer': (body) => {
+      sent.push(body);
+      return { status: 200, body: stateFixture(g) };
+    } } });
+    await useGameStore.getState().boot();
+    render(<MarketScreen />);
+    const { nums, submit } = openForm();
+    fireEvent.focus(nums[1]!); fireEvent.change(nums[1]!, { target: { value: '1' } });
+    fireEvent.focus(nums[6]!); fireEvent.change(nums[6]!, { target: { value: '1' } });
+    fireEvent.focus(nums[7]!); fireEvent.change(nums[7]!, { target: { value: '51' } });
+    expect(submit().textContent).toBe('Post 51 offers');
+
+    fireEvent.click(submit());
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect((sent[0] as { copies: number }).copies).toBe(51);
+  });
+
+  it('says how many copies went up when the server could only post some', async () => {
+    stubServer(g, { routes: { 'POST /api/v1/worlds/1/orders/create-trade-offer': () => {
+      // The server posts what the village can afford, three of the five asked for.
+      g.tradeOffers.push(...Array.from({ length: 3 }, (_, i) => offer({
+        id: `new${i}`, fromId: HUMAN_ID, originId: home.id,
+        give: { wood: 20, clay: 0, iron: 0 }, want: { wood: 0, clay: 0, iron: 16 },
+      })));
+      return { status: 200, body: stateFixture(g) };
+    } } });
+    await useGameStore.getState().boot();
+    render(<MarketScreen />);
+    const { nums, submit } = openForm();
+    fireEvent.focus(nums[1]!); fireEvent.change(nums[1]!, { target: { value: '20' } });
+    fireEvent.focus(nums[6]!); fireEvent.change(nums[6]!, { target: { value: '16' } });
+    fireEvent.focus(nums[7]!); fireEvent.change(nums[7]!, { target: { value: '5' } });
+    fireEvent.click(submit());
+    expect(await screen.findByText(t('market.postedSome', { done: 3, n: 5 }))).toBeTruthy();
   });
 
   /** Fill this village's public-post slots with distinct deals, so it has no room for another new deal. The market
@@ -721,11 +763,11 @@ describe('grouping and withdrawing my own offers', () => {
     expect(count.max).toBe('4');
     fireEvent.focus(count);
     fireEvent.change(count, { target: { value: '2' } });
-    // The button says how many it will take back.
+    // The button says how many it will take back, and the copies go in one order.
     expect(row.querySelector('button')?.textContent).toBe('Withdraw 2');
     fireEvent.click(row.querySelector('button')!);
-    await vi.waitFor(() => expect(cancelled).toHaveLength(2));
-    expect(cancelled.map((b) => (b as { id: string }).id)).toEqual(['mine0', 'mine1']);
+    await vi.waitFor(() => expect(cancelled).toHaveLength(1));
+    expect(cancelled[0]).toEqual({ ids: ['mine0', 'mine1'] });
   });
 
   it('shows a plain Withdraw when the deal has only one copy', async () => {

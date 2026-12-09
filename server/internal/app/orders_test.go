@@ -153,6 +153,80 @@ func TestTradeOfferAcceptBatchInput(t *testing.T) {
 	}
 }
 
+func TestTradeOfferCopiesInput(t *testing.T) {
+	d := newDuel(t)
+	ctx := context.Background()
+	body := fmt.Sprintf(`{"originId":%q,"give":{"wood":100},"want":{"clay":50},"copies":-1}`, d.v1)
+	_, err := d.svc.Order(ctx, ala, d.world, "create-trade-offer", json.RawMessage(body))
+	wantValidation(t, err, "copies", "negative")
+}
+
+func TestTradeOfferCopyBatches(t *testing.T) {
+	d := newDuel(t)
+	ctx := context.Background()
+	// A duel village starts without a market, and this test is about the order plumbing rather than the gate.
+	err := d.worlds.Run(ctx, d.world, func(w app.WorldTx) error {
+		v := w.Village(d.v1)
+		v.Buildings[game.BMarket] = 5
+		v.Resources = game.Resources{Wood: 1000, Clay: 1000, Iron: 1000}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	body := fmt.Sprintf(`{"originId":%q,"give":{"wood":10},"want":{"clay":5},"copies":3}`, d.v1)
+	st, err := d.svc.Order(ctx, ala, d.world, "create-trade-offer", json.RawMessage(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, o := range st.TradeOffers {
+		if o.FromID == "h1" && o.OriginID == d.v1 {
+			ids = append(ids, o.ID)
+		}
+	}
+	if len(ids) != 3 {
+		t.Fatalf("state has %d copies, want 3", len(ids))
+	}
+
+	st, err = d.svc.Order(ctx, ala, d.world, "cancel-trade-offer", json.RawMessage(fmt.Sprintf(`{"ids":["%s","%s"]}`, ids[0], ids[1])))
+	if err != nil {
+		t.Fatal(err)
+	}
+	left := 0
+	for _, o := range st.TradeOffers {
+		if o.FromID == "h1" && o.OriginID == d.v1 {
+			left++
+		}
+	}
+	if left != 1 {
+		t.Fatalf("state still has %d copies after withdrawing two, want 1", left)
+	}
+}
+
+func TestTradeOfferCancelBatchInput(t *testing.T) {
+	d := newDuel(t)
+	ctx := context.Background()
+	// An empty list and a blank id inside the list are both refused before the world is touched.
+	for _, body := range []string{
+		`{"ids":[]}`,
+		`{"ids":[""]}`,
+	} {
+		_, err := d.svc.Order(ctx, ala, d.world, "cancel-trade-offer", json.RawMessage(body))
+		var ve *app.ErrValidation
+		if !errors.As(err, &ve) {
+			t.Errorf("%s: %v", body, err)
+		}
+	}
+	// A well-formed batch reaches the engine, which reports the offer as not owned rather than a bad body.
+	_, err := d.svc.Order(ctx, ala, d.world, "cancel-trade-offer", json.RawMessage(`{"ids":["nie_ma","tez_nie"]}`))
+	var be *game.BlockedError
+	if !errors.As(err, &be) {
+		t.Fatalf("a valid cancel batch should reach the engine, got %v", err)
+	}
+}
+
 func TestOrderOnForeignVillageRejected(t *testing.T) {
 	d := newDuel(t)
 	ctx := context.Background()

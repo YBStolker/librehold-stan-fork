@@ -312,6 +312,116 @@ func TestTradeOfferLifecycle(t *testing.T) {
 }
 
 // TestTradeOfferBatch covers taking several copies of the same board post in one deal.
+func TestTradeOfferBatchCreateAndCancel(t *testing.T) {
+	input := game.TradeOfferInput{Give: game.Resources{Wood: 100}, Want: game.Resources{Clay: 50}}
+
+	t.Run("create: posts as many copies as the village can pay for", func(t *testing.T) {
+		w, a, _ := tradeWorld(t, 5)
+		a.Resources = game.Resources{Wood: 350, Clay: 9000, Iron: 9000}
+		input.OriginID = a.ID
+		offers, err := game.CreateTradeOffers(w, "h1", input, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(offers) != 3 {
+			t.Fatalf("posted %d copies, want 3", len(offers))
+		}
+		if a.Resources.Wood != 50 {
+			t.Fatalf("the batch should reserve 3×100 wood, a.wood %v", a.Resources.Wood)
+		}
+		if got := game.MerchantsAvailable(w, a); got != 2 {
+			t.Fatalf("%d free merchants after three copies, want 2", got)
+		}
+		for _, o := range offers {
+			if o.CreatedAt != offers[0].CreatedAt || o.ExpiresAt != offers[0].ExpiresAt {
+				t.Fatal("copies of one batch should share the same timestamp")
+			}
+		}
+	})
+
+	t.Run("create: the free merchant pool stops the batch", func(t *testing.T) {
+		w, a, _ := tradeWorld(t, 5)
+		a.Buildings[game.BMarket] = 5 // five merchants
+		input.OriginID = a.ID
+		// A request far above any old form limit still does only the work the five merchants allow.
+		offers, err := game.CreateTradeOffers(w, "h1", input, 10_000)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(offers) != 5 {
+			t.Fatalf("posted %d copies, want the five merchants' worth", len(offers))
+		}
+		if got := game.MerchantsAvailable(w, a); got != 0 {
+			t.Fatalf("%d free merchants after a full batch, want 0", got)
+		}
+		if !slices.Contains(offerKinds(t, func() error {
+			_, e := game.CreateTradeOffers(w, "h1", input, 1)
+			return e
+		}), "merchants") {
+			t.Fatal("another copy should be refused for merchants")
+		}
+	})
+
+	t.Run("create: a new deal at the board cap is refused before anything moves", func(t *testing.T) {
+		w, a, _ := tradeWorld(t, 5)
+		a.Buildings[game.BMarket] = 20
+		a.Resources = game.Resources{Wood: 5000, Clay: 5000, Iron: 5000}
+		for i := 0; i < game.TradeBalance.PublicPerVillage; i++ {
+			in := game.TradeOfferInput{OriginID: a.ID, Give: game.Resources{Wood: 10 + float64(i)}, Want: game.Resources{Clay: 5}}
+			if _, err := game.CreateTradeOffers(w, "h1", in, 1); err != nil {
+				t.Fatal(err)
+			}
+		}
+		before := a.Resources.Wood
+		in := game.TradeOfferInput{OriginID: a.ID, Give: game.Resources{Wood: 999}, Want: game.Resources{Clay: 5}}
+		if !slices.Contains(offerKinds(t, func() error {
+			_, e := game.CreateTradeOffers(w, "h1", in, 10)
+			return e
+		}), "boardFull") {
+			t.Fatal("a new deal over the cap should be refused")
+		}
+		if a.Resources.Wood != before {
+			t.Fatal("a refused batch must not reserve resources")
+		}
+	})
+
+	t.Run("cancel: withdraws the listed copies and skips the ones already gone", func(t *testing.T) {
+		w, a, _ := tradeWorld(t, 5)
+		input.OriginID = a.ID
+		offers, err := game.CreateTradeOffers(w, "h1", input, 4)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := game.CancelTradeOffers(w, "h1", []string{offers[0].ID, offers[1].ID, offers[2].ID}); err != nil {
+			t.Fatal(err)
+		}
+		if a.Resources.Wood != 8900 {
+			t.Fatalf("three withdrawn copies should refund 300 wood, a.wood %v", a.Resources.Wood)
+		}
+		// A stale id must not block the copy that is still there, and the batch counts as done when anything moved.
+		if err := game.CancelTradeOffers(w, "h1", []string{"nie_ma", offers[3].ID}); err != nil {
+			t.Fatalf("a stale id should not block the rest: %v", err)
+		}
+		if a.Resources.Wood != 9000 {
+			t.Fatalf("every share should be back, a.wood %v", a.Resources.Wood)
+		}
+		if err := game.CancelTradeOffers(w, "h1", []string{"nie_ma"}); err == nil {
+			t.Fatal("a batch with nothing to withdraw should report the refusal")
+		}
+		// Somebody else's offers are refused too.
+		o, err := game.CreateTradeOffers(w, "h1", input, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := game.CancelTradeOffers(w, "h2", []string{o[0].ID}); err == nil {
+			t.Fatal("only the poster may withdraw")
+		}
+		if w.TradeOffer(o[0].ID) == nil {
+			t.Fatal("a refused withdrawal must not consume the offer")
+		}
+	})
+}
+
 func TestTradeOfferBatch(t *testing.T) {
 	post := func(t *testing.T, w *gametest.MemWorld, a *game.Village, n int) []*game.TradeOffer {
 		t.Helper()

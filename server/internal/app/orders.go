@@ -16,8 +16,8 @@ type orderSpec func(body json.RawMessage) (func(w WorldTx, me game.PlayerID) err
 
 type validator interface{ validate() error }
 
-// MaxOrderIDs is the longest list of villages, reports or commands one order may name; each costs a lookup while the
-// world is locked.
+// MaxOrderIDs is the longest list of villages, reports, commands or offers one order may name; each costs a lookup
+// while the world is locked.
 const MaxOrderIDs = 1000
 
 // maxRecruitCount is more than any village can house; a larger count is refused before any game rule runs, as the
@@ -207,6 +207,7 @@ type tradeOfferIn struct {
 	Give          game.Resources `json:"give"`          // what From sends to the taker
 	Want          game.Resources `json:"want"`          // what the taker brings back
 	MaxDeliveryMs int64          `json:"maxDeliveryMs"` // 0 = unlimited
+	Copies        int            `json:"copies"`        // identical copies to post; 0 means one
 }
 
 func (in *tradeOfferIn) validate() error {
@@ -216,6 +217,9 @@ func (in *tradeOfferIn) validate() error {
 	}
 	if in.MaxDeliveryMs < 0 {
 		return &ErrValidation{Field: "maxDeliveryMs", Code: "negative"}
+	}
+	if in.Copies < 0 {
+		return &ErrValidation{Field: "copies", Code: "negative"}
 	}
 	// A trade swaps resources: no single resource may be given and wanted at the same time.
 	bid := func(r game.Resources) bool {
@@ -256,6 +260,36 @@ func (in *tradeOfferAcceptIn) validate() error {
 	}
 	if in.OfferID == "" {
 		return &ErrValidation{Field: "offerId", Code: "invalid"}
+	}
+	return nil
+}
+
+type tradeOfferCancelIn struct {
+	ID  string   `json:"id"`            // one offer; the rest, if any, ride in IDs
+	IDs []string `json:"ids,omitempty"` // several copies withdrawn in one order
+}
+
+func (in *tradeOfferCancelIn) ids() []string {
+	if len(in.IDs) > 0 {
+		return in.IDs
+	}
+	return []string{in.ID}
+}
+
+func (in *tradeOfferCancelIn) validate() error {
+	if len(in.IDs) > 0 {
+		if err := checkIDs("ids", in.IDs); err != nil {
+			return err
+		}
+		for _, id := range in.IDs {
+			if id == "" {
+				return &ErrValidation{Field: "ids", Code: "invalid"}
+			}
+		}
+		return nil
+	}
+	if in.ID == "" {
+		return &ErrValidation{Field: "id", Code: "invalid"}
 	}
 	return nil
 }
@@ -415,15 +449,15 @@ var orders = map[string]orderSpec{
 		return err
 	}),
 	"create-trade-offer": order(func(w WorldTx, me game.PlayerID, in tradeOfferIn) error {
-		_, err := game.CreateTradeOffer(w, me, game.TradeOfferInput{OriginID: in.OriginID,
-			Give: in.Give, Want: in.Want, MaxDeliveryMs: in.MaxDeliveryMs})
+		_, err := game.CreateTradeOffers(w, me, game.TradeOfferInput{OriginID: in.OriginID,
+			Give: in.Give, Want: in.Want, MaxDeliveryMs: in.MaxDeliveryMs}, max(1, in.Copies))
 		return err
 	}),
 	"accept-trade-offer": order(func(w WorldTx, me game.PlayerID, in tradeOfferAcceptIn) error {
 		return game.AcceptTradeOffers(w, me, in.ids(), in.VillageID)
 	}),
-	"cancel-trade-offer": order(func(w WorldTx, me game.PlayerID, in idIn) error {
-		return game.CancelTradeOffer(w, me, in.ID)
+	"cancel-trade-offer": order(func(w WorldTx, me game.PlayerID, in tradeOfferCancelIn) error {
+		return game.CancelTradeOffers(w, me, in.ids())
 	}),
 	"accept-trader": order(func(w WorldTx, me game.PlayerID, in villageIn) error {
 		return game.AcceptTrader(w, me, in.VillageID)

@@ -113,9 +113,9 @@ export interface GameStore {
   clearNotice: () => void;
   trade: (originId: string, targetId: string, amount: ResourceSet) => Promise<string | null>;
   acceptTraderOffer: (villageId: string) => Promise<string | null>;
-  createTradeOffer: (in_: { originId: string; give: ResourceSet; want: ResourceSet; maxDeliveryMs: number }) => Promise<string | null>;
+  createTradeOffer: (in_: { originId: string; give: ResourceSet; want: ResourceSet; maxDeliveryMs: number; copies?: number }) => Promise<string | null>;
   acceptTradeOffer: (offerId: string | string[], villageId?: string) => Promise<string | null>;
-  cancelTradeOffer: (offerId: string) => Promise<string | null>;
+  cancelTradeOffer: (offerId: string | string[]) => Promise<string | null>;
   applyBuildTemplate: (villageId: string, templateId: string) => Promise<string | null>;
   clearPlan: (villageId: string) => Promise<string | null>;
   saveBuildTemplate: (tpl: BuildTemplate) => Promise<string | null>;
@@ -536,7 +536,8 @@ export const useGameStore = create<GameStore>()(
         ...(Array.isArray(offerId) ? { offerIds: offerId } : { offerId }),
         ...(villageId ? { villageId } : {}),
       }),
-      cancelTradeOffer: (offerId) => run('cancel-trade-offer', { id: offerId }),
+      cancelTradeOffer: (offerId) => run('cancel-trade-offer',
+        Array.isArray(offerId) ? { ids: offerId } : { id: offerId }),
       applyBuildTemplate: (villageId, templateId) => run('apply-build-template', { villageId, templateId }),
       clearPlan: (villageId) => run('clear-build-plan', { villageId }),
       saveBuildTemplate: (tpl) => run('save-build-template', tpl),
