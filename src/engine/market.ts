@@ -5,8 +5,8 @@ import { distance } from './world';
 import { isHumanVillage } from './players';
 
 /**
- * How many merchants a market level gives: one per level up to `merchantCurveAt`, then quadratic, the same shape
- * Tribal Wars uses (level 19 gives 91, level 25 gives 235). Mirrors `game.MerchantsForLevel` on the server.
+ * How many merchants a market level gives: one per level up to `merchantCurveAt`, then quadratic (level 19 gives 91,
+ * level 25 gives 235). Mirrors `game.MerchantsForLevel` on the server.
  */
 export function merchantsForLevel(level: number): number {
   if (level <= 0) return 0;

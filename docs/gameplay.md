@@ -160,8 +160,8 @@ poster's village gives, and what the taker brings back.
   already consumed and the other side has shipped against it, and allowing a recall would let either party take the goods *and*
   the payment. A plain market trade keeps its 5-minute cancel window; only settlement legs are frozen.
 - **Merchants are the hard limit on trade size**, and the market's level decides how many you have: one per level up to
-  **11**, then quadratic, `(L − 10)² + 10` — the same curve Tribal Wars uses (`TradeBalance.MerchantCurveAt`,
-  `MerchantsForLevel`). A level 12 market gives 14, level 15 gives 35, level 19 gives 91 and a maxed level 25 gives 235. One
+  **11**, then quadratic, `(L − 10)² + 10` (`TradeBalance.MerchantCurveAt`, `MerchantsForLevel`). A level 12 market
+  gives 14, level 15 gives 35, level 19 gives 91 and a maxed level 25 gives 235. One
   merchant carries `CommandBalance.MerchantCapacity` (1000) resources, so a maxed market moves 235 000 per shipment — more
   than a level 25 storehouse holds of one resource — while a level 10 market moves 10 000. The quadratic step is there
   because a building's cost grows exponentially: without it the top Market levels would buy a single extra merchant each

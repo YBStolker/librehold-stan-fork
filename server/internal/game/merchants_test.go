@@ -7,14 +7,14 @@ import (
 	"librehold/internal/game"
 )
 
-// The merchant curve: one per level up to 11, then quadratic, matching Tribal Wars exactly.
+// The merchant curve: one per level up to 11, then quadratic.
 func TestMerchantsForLevel(t *testing.T) {
-	// The published Tribal Wars market table, levels 1-25.
-	tw := []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 19, 26, 35, 46, 59, 74, 91, 110, 131, 154, 179, 206, 235}
-	for i, want := range tw {
+	// Our market table, levels 1-25.
+	table := []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 19, 26, 35, 46, 59, 74, 91, 110, 131, 154, 179, 206, 235}
+	for i, want := range table {
 		level := i + 1
 		if got := game.MerchantsForLevel(level); got != want {
-			t.Errorf("level %d: got %d merchants, Tribal Wars gives %d", level, got, want)
+			t.Errorf("level %d: got %d merchants, want %d", level, got, want)
 		}
 	}
 	// A market gives nothing before it is built.

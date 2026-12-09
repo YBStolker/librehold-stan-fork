@@ -14,7 +14,7 @@ var TradeBalance = struct {
 	MinDeliveryMs int64 `json:"minDeliveryMs"`
 	MaxDeliveryMs int64 `json:"maxDeliveryMs"`
 	// MerchantCurveAt is the market level at which merchants stop being one per level and start growing
-	// quadratically, the way Tribal Wars does: `(L - MerchantCurveAt + 1)^2 + MerchantCurveAt - 1`. Up to this level
-	// a market gives one merchant per level; past it the top levels are worth their exponential build cost.
+	// quadratically: `(L - MerchantCurveAt + 1)^2 + MerchantCurveAt - 1`. Up to this level a market gives one
+	// merchant per level; past it the top levels are worth their exponential build cost.
 	MerchantCurveAt int `json:"merchantCurveAt"`
 }{24 * MsPerHour, 6, MsPerHour, 24 * MsPerHour, 11}

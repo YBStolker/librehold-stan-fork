@@ -5,12 +5,12 @@ import { TRADE_BALANCE } from '../src/data/world.config';
 import { HUMAN_ID, type GameState, type TradeOffer } from '../src/engine/types';
 import { activeVillage, newTestGame } from './helpers';
 
-/** The published Tribal Wars market table: merchants per level, 1–25. */
-const TW = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 19, 26, 35, 46, 59, 74, 91, 110, 131, 154, 179, 206, 235];
+/** Our market table: merchants per level, 1–25. */
+const TABLE = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 19, 26, 35, 46, 59, 74, 91, 110, 131, 154, 179, 206, 235];
 
 describe('the merchant curve', () => {
-  it('matches the Tribal Wars table level for level', () => {
-    TW.forEach((want, i) => expect(merchantsForLevel(i + 1)).toBe(want));
+  it('matches our market table level for level', () => {
+    TABLE.forEach((want, i) => expect(merchantsForLevel(i + 1)).toBe(want));
   });
 
   it('gives one merchant per level up to the breakpoint, then accelerates', () => {

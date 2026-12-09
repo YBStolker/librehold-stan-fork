@@ -18,8 +18,8 @@ func init() {
 }
 
 // MerchantsTotal is how many merchants a village's market gives. One per market level up to
-// TradeBalance.MerchantCurveAt, then quadratic — the same shape Tribal Wars uses, so the expensive top levels of the
-// market are worth building: level 19 gives 91 merchants rather than 19, level 25 gives 235 rather than 25.
+// TradeBalance.MerchantCurveAt, then quadratic, so the expensive top levels of the market are worth building:
+// level 19 gives 91 merchants rather than 19, level 25 gives 235 rather than 25.
 func MerchantsTotal(v *Village) int {
 	return MerchantsForLevel(v.Buildings[BMarket])
 }
