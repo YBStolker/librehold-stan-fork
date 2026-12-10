@@ -18,6 +18,20 @@ export function offerActions(offer: TradeOffer, me: string): ('accept' | 'cancel
   return offer.fromId === me ? ['cancel'] : ['accept'];
 }
 
+/** Whether both sides are a plausible swap, rather than a resource store or a quiet transfer. */
+export function offerRatioWithinBand(give: ResourceSet, want: ResourceSet): boolean {
+  const giveTotal = RESOURCES.reduce((n, r) => n + give[r], 0);
+  const wantTotal = RESOURCES.reduce((n, r) => n + want[r], 0);
+  if (giveTotal <= 0 || wantTotal <= 0) return true;
+  const ratio = wantTotal / giveTotal;
+  return ratio >= TRADE_BALANCE.minRatio && ratio <= TRADE_BALANCE.maxRatio;
+}
+
+/** How long until a fresh offer may be withdrawn; 0 once it has waited out the delay. */
+export function withdrawWaitMs(g: GameState, offer: TradeOffer): number {
+  return Math.max(0, offer.createdAt + TRADE_BALANCE.withdrawDelayMs - g.now);
+}
+
 /** Why a deal cannot settle at `villageId` right now; empty means it can. `copies` checks the whole batch of
  * identical offers at once: my leg is scaled up, so both resources and merchants must cover every copy. */
 export function acceptBlockers(g: GameState, offer: TradeOffer, villageId: string, copies = 1): TradeBlocker[] {

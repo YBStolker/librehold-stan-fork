@@ -62,19 +62,29 @@ func CreateTradeOffers(w World, actor PlayerID, in TradeOfferInput, copies int) 
 	offers := w.TradeOffersFrom(origin.ID)
 	known, active := postsAt(offers, w, actor, origin.ID, dealKey(origin.ID, give, want, delivery))
 
+	giveTotal, wantTotal := SumResources(give), SumResources(want)
 	var blockers []Blocker
 	switch {
 	case !hasMarket(origin):
 		blockers = append(blockers, Blocker{"kind": "noMarket"})
-	case SumResources(give) <= 0:
+	case giveTotal <= 0:
 		// A deal swaps resources: an offer that gives nothing is a request for a gift, and because it reserves
 		// nothing it would also post for free past the board cap. Both sides are required.
 		blockers = append(blockers, Blocker{"kind": "empty"})
-	case SumResources(want) <= 0:
+	case wantTotal <= 0:
 		blockers = append(blockers, Blocker{"kind": "empty"})
-	case SumResources(give) > 0 && !HasResources(origin.Resources, give):
+	case giveTotal > 0 && !HasResources(origin.Resources, give):
 		// The share is reserved from the village there and then, so it has to be there to reserve.
 		blockers = append(blockers, Blocker{"kind": "resources"})
+	}
+	// A post has to be a plausible swap, not a resource store or a quiet transfer to another account. The band is
+	// what the post wants per unit it gives, so both sides use the same scale.
+	if giveTotal > 0 && wantTotal > 0 {
+		ratio := wantTotal / giveTotal
+		if ratio < TradeBalance.MinRatio || ratio > TradeBalance.MaxRatio {
+			blockers = append(blockers, Blocker{"kind": "ratio",
+				"minRatio": TradeBalance.MinRatio, "maxRatio": TradeBalance.MaxRatio})
+		}
 	}
 
 	// The merchants that will carry the give side are booked now, next to the resources, so a post on the board can
@@ -192,10 +202,11 @@ func CancelTradeOffer(w World, actor PlayerID, id string) error {
 }
 
 // CancelTradeOffers withdraws every listed offer the actor still owns in one unit of work, handing each share back.
-// An offer taken or expired since the screen loaded is skipped rather than blocking the rest of the batch; the first
-// refusal is returned only when none of the ids could be withdrawn. Deliberately not gated on TradingEnabled:
-// withdrawing is how a player takes their resources back after the host switches trading off, so it has to keep
-// working.
+// An offer taken or expired since the screen loaded is skipped rather than blocking the rest of the batch, and a
+// fresh one waits out TradeBalance.WithdrawDelayMs so the market cannot be emptied the moment a raid appears. The
+// shortest remaining wait is returned when none of the ids could be withdrawn; only then is an ownership refusal
+// considered. Deliberately not gated on TradingEnabled: withdrawing is how a player takes their resources back after
+// the host switches trading off, so it has to keep working.
 func CancelTradeOffers(w World, actor PlayerID, ids []string) error {
 	// One id is a single-row lookup; a real batch loads the board once instead of querying every id on Postgres.
 	var board map[string]*TradeOffer
@@ -207,6 +218,7 @@ func CancelTradeOffers(w World, actor PlayerID, ids []string) error {
 	}
 	cancelled := 0
 	var firstErr error
+	var waitMs int64 // the shortest wait among fresh offers that could not be taken back yet
 	seen := make(map[string]bool, len(ids))
 	for _, id := range ids {
 		if id == "" || seen[id] {
@@ -225,6 +237,12 @@ func CancelTradeOffers(w World, actor PlayerID, ids []string) error {
 			}
 			continue
 		}
+		if age := w.Now() - o.CreatedAt; age < TradeBalance.WithdrawDelayMs {
+			if wait := TradeBalance.WithdrawDelayMs - age; waitMs == 0 || wait < waitMs {
+				waitMs = wait
+			}
+			continue
+		}
 		w.DeleteTradeOffer(id)
 		w.Unschedule("tradeExpire:" + id)
 		refundReserved(w, o)
@@ -232,6 +250,9 @@ func CancelTradeOffers(w World, actor PlayerID, ids []string) error {
 	}
 	if cancelled > 0 {
 		return nil
+	}
+	if waitMs > 0 {
+		return Blocked("cancel-trade-offer", Blocker{"kind": "tooYoung", "ms": waitMs})
 	}
 	if firstErr != nil {
 		return firstErr

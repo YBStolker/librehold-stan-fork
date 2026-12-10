@@ -110,6 +110,10 @@ func withdrawStaleOffer(w World, botID PlayerID, v *Village) bool {
 	if stale == nil {
 		return false
 	}
+	// A fresh post has to wait before it may come back; do not spend the session on a refusal that cannot succeed.
+	if w.Now()-stale.CreatedAt < TradeBalance.WithdrawDelayMs {
+		return true
+	}
 	return actSoft(w, botID, "cancel-trade-offer",
 		logArgs{"id": stale.ID},
 		func() error { return CancelTradeOffer(w, botID, stale.ID) })

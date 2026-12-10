@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { balanceAmount, canAcceptTrader, checkTrade, merchantsAvailable, merchantsNeeded, merchantsTotal, surplus, tradeTravelMs, tradeTravelMsByCoords, type TradeBlocker } from '../../engine/market';
 import { distance } from '../../engine/world';
 import { HUMAN_ID, RESOURCES, type GameState, type Resource, type ResourceSet, type TradeOffer } from '../../engine/types';
-import { acceptBlockers, myOffers, normalizeDelivery, offerActions, publicBoard } from '../../engine/trade';
+import { acceptBlockers, myOffers, normalizeDelivery, offerActions, offerRatioWithinBand, publicBoard, withdrawWaitMs } from '../../engine/trade';
 import { selectActiveVillage, useGameStore } from '../../state/gameStore';
 import { Countdown } from '../components/Countdown';
 import { ResourceIcon } from '../components/ResourceIcon';
@@ -91,6 +91,7 @@ function OfferRow({ group, villageId, showOrigin }: { group: OfferGroup; village
   const g = game;
   const me = HUMAN_ID;
   const offer = group.offer;
+  const withdrawWait = withdrawWaitMs(g, offer);
   const ownIds = (g.players[me]?.villageIds ?? []).filter((id) => g.villages[id]);
   const available = group.ids.length;
   const withdrawCount = Math.min(Math.max(1, withdrawing), available);
@@ -156,7 +157,13 @@ function OfferRow({ group, villageId, showOrigin }: { group: OfferGroup; village
                   className="w-12 px-1 border border-wood-border rounded bg-white/50 tabular-nums text-right"
                   onValue={(n) => setWithdrawing(n)} />
               )}
-              <button className="btn" onClick={() => cancelOffer(group.ids.slice(0, withdrawCount))}>
+              <button className="btn" onClick={() => {
+                if (withdrawWait > 0) {
+                  pushError(t('market.withdrawTooSoon', { time: formatDurationHuman(withdrawWait) }));
+                  return;
+                }
+                cancelOffer(group.ids.slice(0, withdrawCount));
+              }}>
                 {available > 1 ? t('market.withdrawMany', { n: withdrawCount }) : t('market.withdraw')}
               </button>
             </>
@@ -185,8 +192,13 @@ function OffersPanel({ villageId }: { villageId: string }) {
   const setWant = (r: Resource, n: number) => setForm((f) => ({ ...f, want: { ...f.want, [r]: Math.max(0, Math.floor(n) || 0) } }));
 
   const postBlockers: string[] = [];
-  if (RESOURCES.reduce((n, r) => n + form.give[r] + form.want[r], 0) === 0) postBlockers.push(t('market.empty'));
+  const giveTotal = RESOURCES.reduce((n, r) => n + form.give[r], 0);
+  const wantTotal = RESOURCES.reduce((n, r) => n + form.want[r], 0);
+  if (giveTotal + wantTotal === 0) postBlockers.push(t('market.empty'));
   if (RESOURCES.some((r) => form.give[r] > 0 && form.want[r] > 0)) postBlockers.push(t('market.sameResource'));
+  if (!offerRatioWithinBand(form.give, form.want)) {
+    postBlockers.push(t('market.ratioBand', { min: TRADE_BALANCE.minRatio, max: TRADE_BALANCE.maxRatio }));
+  }
 
   // One post may go up several times, so several takers can each take a smaller piece. The cap counts *distinct*
   // deals of this village (server: PublicPerVillage per origin), so more copies of a deal already out are free of

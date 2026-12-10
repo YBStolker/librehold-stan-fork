@@ -88,11 +88,13 @@ Everything trading looks like lives in `src/ui/views/MarketScreen.tsx`, and ever
   row of your own offers puts a **withdraw-count** box next to the button (label "Withdraw N"), so copies can be taken
   back a few at a time rather than all at once; with a single copy the button is a plain "Withdraw". The selected ids go
   to the server in one `ids` batch, and offers taken since the row was drawn are skipped rather than blocking the rest.
+  A fresh offer raises its remaining wait in the error toast instead.
 - **Post an offer** (collapsed under a summary): the delivery limit in hours (0 = no limit), the give and get resource
   rows, **"How many:"** copies and the submit button, which reads "Post N offers" when the count is above one. There is no
   cap on N in the form: the copies go in one order and the server posts as many as the village can pay for and has merchants
-  for, reporting how many went up when that is fewer. There is no offer type to choose: every post goes on the board,
-  because a targeted offer would only let one named village take it.
+  for, reporting how many went up when that is fewer. The two sides must stay within **0.5–2** (what the post wants per unit
+  it gives), so an offer that hides resources or hands them to another account is refused before it is sent. There is no offer
+  type to choose: every post goes on the board, because a targeted offer would only let one named village take it.
   The form shows no count of what is left: the limit is a concurrency one — six distinct deals per village at a time
   (`TradeBalance.PublicPerVillage`) — not a daily allowance. Once this village has its quota of distinct deals out, opening
   the form raises the refusal in the error toast and the submit button stays disabled with the same reason, while a copy of

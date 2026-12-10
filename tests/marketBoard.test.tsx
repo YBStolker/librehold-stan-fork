@@ -9,7 +9,8 @@ import { activeVillage, addCommand, makeBotVillage, newTestGame, stateFixture } 
 import { stubServer } from './serverStub';
 import { villageLabelOf } from '../src/ui/villageName';
 import { canCancelCommand } from '../src/engine/commands';
-import { formatCoords } from '../src/ui/format';
+import { withdrawWaitMs } from '../src/engine/trade';
+import { formatCoords, formatDurationHuman } from '../src/ui/format';
 import { TRADE_BALANCE } from '../src/data/world.config';
 
 const HOUR = 3_600_000;
@@ -503,6 +504,18 @@ describe('posting a deal several times', () => {
     expect(submit().getAttribute('title')).toContain(t('market.boardFullHint', { max: TRADE_BALANCE.publicPerVillage }));
   });
 
+  it('refuses a post whose two sides are outside the ratio band', async () => {
+    stubServer(g);
+    await useGameStore.getState().boot();
+    render(<MarketScreen />);
+    const { nums, submit } = openForm();
+    fireEvent.focus(nums[1]!); fireEvent.change(nums[1]!, { target: { value: '100' } });
+    fireEvent.focus(nums[6]!); fireEvent.change(nums[6]!, { target: { value: '1' } });
+    expect(submit()).toHaveProperty('disabled', true);
+    expect(submit().getAttribute('title')).toContain(
+      t('market.ratioBand', { min: TRADE_BALANCE.minRatio, max: TRADE_BALANCE.maxRatio }));
+  });
+
   it('no longer shows a per-day count on the form', async () => {
     stubServer(g);
     await useGameStore.getState().boot();
@@ -732,9 +745,11 @@ describe('grouping and withdrawing my own offers', () => {
     return tables.find((t) => ![...t.querySelectorAll('thead th')].some((th) => th.textContent === 'Available'));
   };
 
-  /** Four of my own identical public posts. */
+  /** Four of my own identical public posts, old enough to withdraw. */
   const mineFour = () => {
-    g.tradeOffers = [0, 1, 2, 3].map((i) => offer({ id: `mine${i}`, fromId: HUMAN_ID }));
+    g.tradeOffers = [0, 1, 2, 3].map((i) => offer({
+      id: `mine${i}`, fromId: HUMAN_ID, createdAt: g.now - TRADE_BALANCE.withdrawDelayMs,
+    }));
   };
 
   it('collapses identical offers of mine into one row with a count', async () => {
@@ -768,6 +783,24 @@ describe('grouping and withdrawing my own offers', () => {
     fireEvent.click(row.querySelector('button')!);
     await vi.waitFor(() => expect(cancelled).toHaveLength(1));
     expect(cancelled[0]).toEqual({ ids: ['mine0', 'mine1'] });
+  });
+
+  it('says how long a fresh offer must wait instead of sending the withdrawal', async () => {
+    g.tradeOffers = [offer({ id: 'fresh', fromId: HUMAN_ID, createdAt: g.now })];
+    const cancelled: unknown[] = [];
+    stubServer(g, { routes: { 'POST /api/v1/worlds/1/orders/cancel-trade-offer': (body) => {
+      cancelled.push(body);
+      return { status: 200, body: stateFixture(g) };
+    } } });
+    await useGameStore.getState().boot();
+    useGameStore.getState().clearError();
+    render(<MarketScreen />);
+    const row = offersTable()!.querySelector('tbody tr') as HTMLElement;
+    const state = useGameStore.getState().game!;
+    const wait = withdrawWaitMs(state, state.tradeOffers.find((o) => o.id === 'fresh')!);
+    fireEvent.click(row.querySelector('button')!);
+    expect(useGameStore.getState().lastError).toBe(t('market.withdrawTooSoon', { time: formatDurationHuman(wait) }));
+    expect(cancelled).toHaveLength(0);
   });
 
   it('shows a plain Withdraw when the deal has only one copy', async () => {

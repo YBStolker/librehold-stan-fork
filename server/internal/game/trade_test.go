@@ -70,6 +70,30 @@ func TestTradeOfferLifecycle(t *testing.T) {
 		}
 	})
 
+	t.Run("create: the two sides must be a plausible swap", func(t *testing.T) {
+		cases := []struct {
+			give, want float64
+			ok         bool
+		}{
+			{100, 50, true}, {100, 200, true},
+			{100, 49, false}, {100, 201, false}, {100, 1, false},
+		}
+		for _, c := range cases {
+			w, a, _ := tradeWorld(t, 5)
+			in := game.TradeOfferInput{OriginID: a.ID, Give: game.Resources{Wood: c.give}, Want: game.Resources{Iron: c.want}}
+			_, err := game.CreateTradeOffer(w, "h1", in)
+			if c.ok && err != nil {
+				t.Fatalf("give %v want %v should post: %v", c.give, c.want, err)
+			}
+			if !c.ok && !slices.Contains(offerKinds(t, func() error {
+				_, e := game.CreateTradeOffer(w, "h1", in)
+				return e
+			}), "ratio") {
+				t.Fatalf("give %v want %v should be refused for its ratio", c.give, c.want)
+			}
+		}
+	})
+
 	t.Run("create: the public board is capped per distinct offer, not per copy", func(t *testing.T) {
 		w, a, _ := tradeWorld(t, 5)
 		// Every post books its own merchants, copies included, so the market has to carry six deals plus ten copies
@@ -78,7 +102,7 @@ func TestTradeOfferLifecycle(t *testing.T) {
 		a.Resources = game.Resources{Wood: 1000, Clay: 1000, Iron: 1000}
 		// h1 owns one village, so the cap is the per-village allotment of *different* deals.
 		for i := 0; i < game.TradeBalance.PublicPerVillage; i++ {
-			if _, err := game.CreateTradeOffer(w, "h1", game.TradeOfferInput{OriginID: a.ID, Give: game.Resources{Wood: 10 + float64(i)}, Want: game.Resources{Clay: 5}}); err != nil {
+			if _, err := game.CreateTradeOffer(w, "h1", game.TradeOfferInput{OriginID: a.ID, Give: game.Resources{Wood: 10 + float64(i)}, Want: game.Resources{Clay: 10 + float64(i)}}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -92,7 +116,7 @@ func TestTradeOfferLifecycle(t *testing.T) {
 		// Copies of a deal that is already out are free, however many: they are the same offer, split for several
 		// takers. Ten copies of the first deal must all go up while the board is nominally full.
 		for i := 0; i < 10; i++ {
-			if _, err := game.CreateTradeOffer(w, "h1", game.TradeOfferInput{OriginID: a.ID, Give: game.Resources{Wood: 10}, Want: game.Resources{Clay: 5}}); err != nil {
+			if _, err := game.CreateTradeOffer(w, "h1", game.TradeOfferInput{OriginID: a.ID, Give: game.Resources{Wood: 10}, Want: game.Resources{Clay: 10}}); err != nil {
 				t.Fatalf("copy %d of a known deal was refused: %v", i, err)
 			}
 		}
@@ -190,6 +214,7 @@ func TestTradeOfferLifecycle(t *testing.T) {
 		if err := game.CancelTradeOffer(w, "h2", o.ID); err == nil {
 			t.Fatal("target cannot cancel")
 		}
+		w.SetNow(w.Now() + game.TradeBalance.WithdrawDelayMs)
 		if err := game.CancelTradeOffer(w, "h1", o.ID); err != nil {
 			t.Fatal(err)
 		}
@@ -198,10 +223,27 @@ func TestTradeOfferLifecycle(t *testing.T) {
 		}
 	})
 
+	t.Run("cancel: a fresh offer waits before it can be withdrawn", func(t *testing.T) {
+		w, a, _ := tradeWorld(t, 5)
+		o, err := game.CreateTradeOffer(w, "h1", game.TradeOfferInput{OriginID: a.ID, Give: game.Resources{Wood: 10}, Want: game.Resources{Iron: 10}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Contains(offerKinds(t, func() error {
+			return game.CancelTradeOffer(w, "h1", o.ID)
+		}), "tooYoung") {
+			t.Fatal("a fresh offer should not be withdrawable yet")
+		}
+		w.SetNow(w.Now() + game.TradeBalance.WithdrawDelayMs)
+		if err := game.CancelTradeOffer(w, "h1", o.ID); err != nil {
+			t.Fatalf("after the wait: %v", err)
+		}
+	})
+
 	t.Run("reservation: the give side is set aside, refunded on cancel and expiry", func(t *testing.T) {
 		w, a, _ := tradeWorld(t, 5)
 
-		o, err := game.CreateTradeOffer(w, "h1", game.TradeOfferInput{OriginID: a.ID, Give: game.Resources{Wood: 200}, Want: game.Resources{Iron: 50}})
+		o, err := game.CreateTradeOffer(w, "h1", game.TradeOfferInput{OriginID: a.ID, Give: game.Resources{Wood: 200}, Want: game.Resources{Iron: 100}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -209,16 +251,17 @@ func TestTradeOfferLifecycle(t *testing.T) {
 			t.Fatalf("give side should be reserved, a.wood %v", a.Resources.Wood)
 		}
 
-		// A cancel hands the share back.
+		// A cancel hands the share back once the fresh-offer wait has passed.
+		w.SetNow(w.Now() + game.TradeBalance.WithdrawDelayMs)
 		if err := game.CancelTradeOffer(w, "h1", o.ID); err != nil {
 			t.Fatal(err)
 		}
-		if a.Resources.Wood != 9000 {
+		if a.Resources.Wood < 9000 { // plus whatever production the settled time added
 			t.Fatalf("cancel should refund, a.wood %v", a.Resources.Wood)
 		}
 
 		// An expiry does the same; production adds to the village while time passes, so allow for it.
-		o2, _ := game.CreateTradeOffer(w, "h1", game.TradeOfferInput{OriginID: a.ID, Give: game.Resources{Wood: 200}, Want: game.Resources{Iron: 50}})
+		o2, _ := game.CreateTradeOffer(w, "h1", game.TradeOfferInput{OriginID: a.ID, Give: game.Resources{Wood: 200}, Want: game.Resources{Iron: 100}})
 		before := a.Resources.Wood
 		advanceTouch(t, w, a, o2.ExpiresAt)
 		if got := a.Resources.Wood - before; got < 180 { // the refund (200) plus whatever farms grew, never less
@@ -290,6 +333,7 @@ func TestTradeOfferLifecycle(t *testing.T) {
 			t.Fatalf("the market should be empty, got %d offers", len(got))
 		}
 		// Withdrawing is how a player gets their set-aside resources back after the host switches trading off.
+		w.SetNow(w.Now() + game.TradeBalance.WithdrawDelayMs)
 		if err := game.CancelTradeOffer(w, "h1", o.ID); err != nil {
 			t.Fatalf("withdraw must still work: %v", err)
 		}
@@ -367,7 +411,7 @@ func TestTradeOfferBatchCreateAndCancel(t *testing.T) {
 		a.Buildings[game.BMarket] = 20
 		a.Resources = game.Resources{Wood: 5000, Clay: 5000, Iron: 5000}
 		for i := 0; i < game.TradeBalance.PublicPerVillage; i++ {
-			in := game.TradeOfferInput{OriginID: a.ID, Give: game.Resources{Wood: 10 + float64(i)}, Want: game.Resources{Clay: 5}}
+			in := game.TradeOfferInput{OriginID: a.ID, Give: game.Resources{Wood: 10 + float64(i)}, Want: game.Resources{Clay: 10 + float64(i)}}
 			if _, err := game.CreateTradeOffers(w, "h1", in, 1); err != nil {
 				t.Fatal(err)
 			}
@@ -392,17 +436,18 @@ func TestTradeOfferBatchCreateAndCancel(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		w.SetNow(w.Now() + game.TradeBalance.WithdrawDelayMs)
 		if err := game.CancelTradeOffers(w, "h1", []string{offers[0].ID, offers[1].ID, offers[2].ID}); err != nil {
 			t.Fatal(err)
 		}
-		if a.Resources.Wood != 8900 {
+		if a.Resources.Wood < 8900 { // plus whatever production the settled time added
 			t.Fatalf("three withdrawn copies should refund 300 wood, a.wood %v", a.Resources.Wood)
 		}
 		// A stale id must not block the copy that is still there, and the batch counts as done when anything moved.
 		if err := game.CancelTradeOffers(w, "h1", []string{"nie_ma", offers[3].ID}); err != nil {
 			t.Fatalf("a stale id should not block the rest: %v", err)
 		}
-		if a.Resources.Wood != 9000 {
+		if a.Resources.Wood < 9000 {
 			t.Fatalf("every share should be back, a.wood %v", a.Resources.Wood)
 		}
 		if err := game.CancelTradeOffers(w, "h1", []string{"nie_ma"}); err == nil {
@@ -529,7 +574,7 @@ func TestTradeOfferBatch(t *testing.T) {
 	t.Run("accept: busy merchants are reported as busy, not as a market that is too small", func(t *testing.T) {
 		w, a, b := tradeWorld(t, 5)
 		b.Buildings[game.BMarket], b.Buildings[game.BStorage] = 3, 15
-		o, err := game.CreateTradeOffer(w, "h1", game.TradeOfferInput{OriginID: a.ID, Give: game.Resources{Wood: 1000}, Want: game.Resources{Iron: 2500}})
+		o, err := game.CreateTradeOffer(w, "h1", game.TradeOfferInput{OriginID: a.ID, Give: game.Resources{Wood: 1250}, Want: game.Resources{Iron: 2500}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -610,7 +655,7 @@ func TestClosingTheMarketCapsTheRefundAtStorage(t *testing.T) {
 		capacity := game.VillageStorageCapacity(a)
 		// Loot can leave a village above capacity, which is where a refund can overflow.
 		a.Resources = game.Resources{Wood: capacity + 400, Clay: 0, Iron: 0}
-		if _, err := game.CreateTradeOffer(w, "h1", game.TradeOfferInput{OriginID: a.ID, Give: game.Resources{Wood: 500}, Want: game.Resources{Iron: 1}}); err != nil {
+		if _, err := game.CreateTradeOffer(w, "h1", game.TradeOfferInput{OriginID: a.ID, Give: game.Resources{Wood: 500}, Want: game.Resources{Iron: 500}}); err != nil {
 			t.Fatalf("post: %v", err)
 		}
 		game.CloseMarket(w)
@@ -623,7 +668,7 @@ func TestClosingTheMarketCapsTheRefundAtStorage(t *testing.T) {
 		a.Buildings[game.BStorage] = 20
 		big := game.VillageStorageCapacity(a)
 		a.Resources = game.Resources{Wood: 1000, Clay: 0, Iron: 0}
-		if _, err := game.CreateTradeOffer(w, "h1", game.TradeOfferInput{OriginID: a.ID, Give: game.Resources{Wood: 600}, Want: game.Resources{Iron: 1}}); err != nil {
+		if _, err := game.CreateTradeOffer(w, "h1", game.TradeOfferInput{OriginID: a.ID, Give: game.Resources{Wood: 600}, Want: game.Resources{Iron: 600}}); err != nil {
 			t.Fatalf("post: %v", err)
 		}
 		// Demolished down to nothing: the share can no longer fit.
@@ -833,6 +878,7 @@ func TestRefundAfterVillageLost(t *testing.T) {
 		// The posting village is conquered while the offer is up.
 		a.OwnerID = game.Ref("h2")
 		was := home.Resources.Wood
+		w.SetNow(w.Now() + game.TradeBalance.WithdrawDelayMs)
 		if err := game.CancelTradeOffer(w, "h1", o.ID); err != nil {
 			t.Fatal(err)
 		}
@@ -853,6 +899,7 @@ func TestRefundAfterVillageLost(t *testing.T) {
 		}
 		a.OwnerID = game.Ref("h2")
 		b.OwnerID = game.Ref("h2")
+		w.SetNow(w.Now() + game.TradeBalance.WithdrawDelayMs)
 		if err := game.CancelTradeOffer(w, "h1", o.ID); err != nil {
 			t.Fatalf("cancelling must not fail: %v", err)
 		}
@@ -875,7 +922,7 @@ func TestSettledDealReports(t *testing.T) {
 
 	t.Run("the poster is told what was taken, by whom, and where it ships from", func(t *testing.T) {
 		w, a, b := mk(t)
-		o, err := game.CreateTradeOffer(w, "h1", game.TradeOfferInput{OriginID: a.ID, Give: game.Resources{Wood: 300}, Want: game.Resources{Iron: 100}})
+		o, err := game.CreateTradeOffer(w, "h1", game.TradeOfferInput{OriginID: a.ID, Give: game.Resources{Wood: 300}, Want: game.Resources{Iron: 300}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -898,7 +945,7 @@ func TestSettledDealReports(t *testing.T) {
 		if m.FromVillage.ID != b.ID {
 			t.Fatalf("the incoming resources come from the taker's village, got %q want %q", m.FromVillage.ID, b.ID)
 		}
-		if m.Want.Iron != 100 || m.Give.Wood != 300 {
+		if m.Want.Iron != 300 || m.Give.Wood != 300 {
 			t.Fatalf("give/want should be the reader's sides: %+v", m)
 		}
 		if m.Offers != 1 {
@@ -911,7 +958,7 @@ func TestSettledDealReports(t *testing.T) {
 
 	t.Run("the taker is told the goods come from the poster's village, with its travel time", func(t *testing.T) {
 		w, a, b := mk(t)
-		o, err := game.CreateTradeOffer(w, "h1", game.TradeOfferInput{OriginID: a.ID, Give: game.Resources{Wood: 300}, Want: game.Resources{Iron: 100}})
+		o, err := game.CreateTradeOffer(w, "h1", game.TradeOfferInput{OriginID: a.ID, Give: game.Resources{Wood: 300}, Want: game.Resources{Iron: 300}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -929,7 +976,7 @@ func TestSettledDealReports(t *testing.T) {
 		if m.FromVillage.ID != a.ID {
 			t.Fatalf("the goods come from the poster's village, got %q want %q", m.FromVillage.ID, a.ID)
 		}
-		if m.Want.Wood != 300 || m.Give.Iron != 100 {
+		if m.Want.Wood != 300 || m.Give.Iron != 300 {
 			t.Fatalf("the taker gives iron and receives wood: %+v", m)
 		}
 		wantMs := game.TradeTravelMs(a, b, w.Config().UnitSpeed)
@@ -1084,6 +1131,7 @@ func TestPostingAnOfferBooksItsMerchants(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		w.SetNow(w.Now() + game.TradeBalance.WithdrawDelayMs)
 		if err := game.CancelTradeOffer(w, "h1", o.ID); err != nil {
 			t.Fatal(err)
 		}

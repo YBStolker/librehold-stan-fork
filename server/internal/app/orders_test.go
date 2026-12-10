@@ -190,6 +190,7 @@ func TestTradeOfferCopyBatches(t *testing.T) {
 		t.Fatalf("state has %d copies, want 3", len(ids))
 	}
 
+	d.clock.Add(game.TradeBalance.WithdrawDelayMs)
 	st, err = d.svc.Order(ctx, ala, d.world, "cancel-trade-offer", json.RawMessage(fmt.Sprintf(`{"ids":["%s","%s"]}`, ids[0], ids[1])))
 	if err != nil {
 		t.Fatal(err)
