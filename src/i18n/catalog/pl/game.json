@@ -853,7 +853,7 @@
     "tradingOff": "Handel jest wyłączony w tym świecie",
     "merchants": "Kupcy: {free} / {total} wolnych",
     "merchantHint": "(1 kupiec = 1000 surowców, 6 min/pole)",
-    "ownOnly": "Handel działa między własnymi wioskami — podbij drugą wioskę.",
+    "ownOnly": "Wysyłanie surowców działa między własnymi wioskami — podbij drugą wioskę.",
     "toVillage": "Do wioski:",
     "surplusTitle": "Surowce powyżej 80 % magazynu",
     "surplus": "Nadmiar",

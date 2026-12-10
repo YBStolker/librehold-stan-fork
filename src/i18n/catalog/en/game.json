@@ -821,7 +821,7 @@
     "tradingOff": "Trading is switched off in this world",
     "merchants": "Merchants: {free} / {total} free",
     "merchantHint": "(1 merchant = 1000 resources, 6 min/field)",
-    "ownOnly": "Trading works between your own villages — conquer a second village.",
+    "ownOnly": "Sending resources works between your own villages — conquer a second village.",
     "toVillage": "To village:",
     "surplusTitle": "Resources above 80% of the storehouse",
     "surplus": "Surplus",

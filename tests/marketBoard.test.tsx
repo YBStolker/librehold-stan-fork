@@ -849,7 +849,7 @@ describe('trading switched off in the world', () => {
     // The merchant line, the transfer panel and the travelling trader are what the market was before player trading.
     // This village has no second own village here, so the panel states that instead of offering a form.
     expect(screen.getByText(/Merchants:/)).toBeTruthy();
-    expect(screen.getByText(/Trading works between your own villages/)).toBeTruthy();
+    expect(screen.getByText(/Sending resources works between your own villages/)).toBeTruthy();
     expect(screen.getByText('Travelling trader')).toBeTruthy();
     // Only the things that came with player trading are gone, with one line saying so.
     expect(screen.getByText('Trading is switched off in this world')).toBeTruthy();
