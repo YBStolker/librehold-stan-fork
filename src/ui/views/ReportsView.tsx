@@ -75,7 +75,7 @@ function MarketReportDetail({ r, market, onBack }: { r: Report; market: MarketRe
   const clock = useClock();
   const deleteReport = useGameStore((s) => s.deleteReport);
   const t = useT();
-  const others = market.offers > 1 ? t('reports.market.offers', { n: market.offers }) : '';
+  const others = market.offers > 1 ? t('reports.market.offers', { count: market.offers }) : '';
   return (
     <div className="space-y-3 text-[12px]">
       <div className="flex items-center gap-2 flex-wrap">

@@ -432,6 +432,11 @@ describe('posting a deal several times', () => {
     expect(body.want.iron).toBe(16);
   });
 
+  it('uses the Polish 2-4 form when the count is two', () => {
+    setLocale('pl');
+    expect(t('market.postMany', { count: 2 })).toBe('Wystaw 2 oferty');
+  });
+
   it('lets a post ask for more than fifty copies', async () => {
     const sent: unknown[] = [];
     stubServer(g, { routes: { 'POST /api/v1/worlds/1/orders/create-trade-offer': (body) => {

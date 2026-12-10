@@ -891,7 +891,10 @@
     "thAccept": "Action",
     "thExpires": "Expires",
     "postHowMany": "How many:",
-    "postMany": "Post {n} offers",
+    "postMany": {
+      "one": "Post # offer",
+      "other": "Post # offers"
+    },
     "postedSome": "Posted {done} of {n}; the rest were refused",
     "boardFullHint": "This village already has all {max} of its offers out. Withdraw one to post a new deal — or add a copy of a deal you already have, which does not count.",
     "copiesFree": "copies of this deal are free and do not count",
@@ -1038,7 +1041,10 @@
     },
     "market": {
       "title": "Market deal",
-      "offers": " · {n} offers settled together",
+      "offers": {
+        "one": " · # offer settled together",
+        "other": " · # offers settled together"
+      },
       "acceptedBy": "Accepted by",
       "comingFrom": "Your resources are shipped from",
       "travel": "arrives in about {time}",

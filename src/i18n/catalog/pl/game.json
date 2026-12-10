@@ -871,7 +871,7 @@
     "cannotExchange": "Za mało surowców (albo brak rynku)",
     "usedShort": "Wykorzystano",
     "offersTitle": "Twoje oferty handlowe",
-    "postOffer": "Przyklej ofertę",
+    "postOffer": "Wystaw ofertę",
     "deliveryLabel": "Dostarcz w ciągu:",
     "deliveryUnlimited": "(0 = bez limitu)",
     "giveBack": "Wysyłasz / odbierasz z powrotem:",
@@ -891,7 +891,7 @@
     "boardTitle": "Rynek globalny",
     "boardHint": "Publiczne oferty wszystkich, z którymi możesz handlować.",
     "boardEmpty": "Brak publicznych ofert na tablicy.",
-    "dealHint": "Każda strona płaci kupców za surowce, które wysyła.",
+    "dealHint": "Zasoby, które oferujesz, są odkładane, gdy tylko oferta trafi na tablicę. Każda strona płaci kupcom za surowce, które wysyła.",
     "offerDistance": "{dist} pól · {time}",
     "pagePrev": "← Poprzednia",
     "pageNext": "Następna →",
@@ -923,7 +923,12 @@
     "thAccept": "Akcja",
     "thExpires": "Wygasa",
     "postHowMany": "Ile razy:",
-    "postMany": "Wystaw {n} ofert",
+    "postMany": {
+      "one": "Wystaw # ofertę",
+      "few": "Wystaw # oferty",
+      "many": "Wystaw # ofert",
+      "other": "Wystaw # oferty"
+    },
     "postedSome": "Wystawiono {done} z {n}; resztę odrzucono",
     "boardFullHint": "Ta wioska ma już wystawione wszystkie oferty (limit: {max}). Cofnij którąś, aby wystawić nową umowę — albo dodaj kopię już wystawionej, która nie liczy się do limitu.",
     "copiesFree": "kopie tej oferty są darmowe i nie liczą się do limitu",
@@ -1072,7 +1077,12 @@
     },
     "market": {
       "title": "Umowa handlowa",
-      "offers": " · {n} ofert rozliczonych razem",
+      "offers": {
+        "one": " · # oferta rozliczona razem",
+        "few": " · # oferty rozliczone razem",
+        "many": " · # ofert rozliczonych razem",
+        "other": " · # oferty rozliczone razem"
+      },
       "acceptedBy": "Przyjęte przez",
       "comingFrom": "Twoje surowce wysłano z",
       "travel": "dotrą za około {time}",

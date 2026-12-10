@@ -111,9 +111,16 @@ describe('settled trade reports', () => {
   it('one report covers a deal that settled several offers, and says how many', () => {
     show([marketReport({}, { offers: 10, want: { wood: 12000, clay: 4000, iron: 0 } })]);
     fireEvent.click(screen.getByText(/→/));
-    expect(document.body.textContent).toContain(t('reports.market.offers', { n: 10 }));
+    expect(document.body.textContent).toContain(t('reports.market.offers', { count: 10 }));
     // The totals are the whole deal, not one post.
     expect(document.body.textContent).toContain('12,000');
+  });
+
+  it('uses the Polish 2-4 form for a deal that settled two offers', () => {
+    setLocale('pl');
+    show([marketReport({}, { offers: 2 })]);
+    fireEvent.click(screen.getByText(/→/));
+    expect(document.body.textContent).toContain('2 oferty rozliczone razem');
   });
 
   it('marks a bot counterparty, and leaves a human one unmarked', () => {

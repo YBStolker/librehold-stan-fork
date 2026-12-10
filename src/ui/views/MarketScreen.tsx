@@ -318,7 +318,7 @@ function OffersPanel({ villageId }: { villageId: string }) {
           <span className="inline-flex items-center gap-2">
             <button className="btn" disabled={postBlockers.length > 0} title={postBlockers.join('\n')}
               onClick={async () => { await postMany(copies); }}>
-              {copies > 1 ? t('market.postMany', { n: copies }) : t('market.post')}
+              {copies > 1 ? t('market.postMany', { count: copies }) : t('market.post')}
             </button>
             {postBlockers.length > 0 && <span className="text-muted">{postBlockers.join(' · ')}</span>}
             {postedMsg && <span className="text-bad">{postedMsg}</span>}
