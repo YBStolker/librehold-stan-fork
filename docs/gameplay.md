@@ -191,7 +191,7 @@ identical deals (same sender, same delivery, same amounts) into one row with a c
 box takes back that many copies at a time in one `cancel-trade-offer` order (`ids`), skipping any that are already gone or
 still inside the fresh-offer wait. The global board is
 a filterable table (player search, player or bot poster, the resource it offers and the resource it wants, max delivery
-time, minimum ratio, sort) paged ten rows at a time, with a take-N input per row. Bots trade too (`bot_trade.go`): a bot
+time, maximum price paid per unit received, sort) paged ten rows at a time, with a take-N input per row. Bots trade too (`bot_trade.go`): a bot
 short of one resource posts a public offer for it priced by how badly it needs it — a ratio of 1.15 while it is only
 mildly lopsided, rising to 1.40 as the missing resource runs out — and a bot takes any board post that gives what it
 lacks and asks for something it can spare, checked against its free merchants and its batch affordability. A bot also

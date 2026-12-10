@@ -74,7 +74,7 @@ Everything trading looks like lives in `src/ui/views/MarketScreen.tsx`, and ever
   reason in the toast like Accept does, so the row of amounts and buttons never grows a sentence that a phone card would
   cut off.
 - **Your trade offers** panel: only offers you posted (`myOffers` keeps `fromId === HUMAN_ID`). One table with the columns
-  Offer | For | From village | Max delivery | Ratio | Expires | Action, and Withdraw as the only action — taking a deal is
+  Offer | For | From village | Max delivery | Pay per 1 | Expires | Action, and Withdraw as the only action - taking a deal is
   what the Global Market below is for. The second column names the posting village rather
   than repeating your own name, because the origin is what matters here: its Market supplies the merchants and the
   offer cap is per village, so identical deals from two of your villages stay on separate rows and each village
@@ -102,7 +102,7 @@ Everything trading looks like lives in `src/ui/views/MarketScreen.tsx`, and ever
 - **Global Market** panel: everyone else's public offers, as a table with the same columns plus Available. Identical deals
   — same poster, same delivery time, same amounts — collapse into one row with `×N`, and a take-N number box next to Accept
   posts `offerIds` in a batch. Filters above the table: player search, player-or-bot, the resource it gives, the resource
-  it wants, maximum delivery time, minimum ratio and the sort order; ten rows a page. Your own offers never appear here
+  it wants, maximum delivery time, the highest price paid per unit received and the sort order; ten rows a page. Your own offers never appear here
   (`publicBoard` keeps `o.public && o.fromId !== HUMAN_ID`), which is what makes the two panels disjoint: the Global
   Market is everyone else's public posts, Your trade offers is your own.
 - **Travelling trader** panel: the market's own recurring single-resource offer, unchanged.

@@ -170,7 +170,7 @@ describe('trade offers panel', () => {
     const table = offersTable()!;
     expect(table).toBeTruthy();
     const headers = [...table.querySelectorAll('thead th')].map((th) => th.textContent);
-    expect(headers).toEqual(['Offer', 'For', 'From village', 'Max delivery', 'Ratio', 'Expires', 'Action']);
+    expect(headers).toEqual(['Offer', 'For', 'From village', 'Max delivery', 'Pay per 1', 'Expires', 'Action']);
     expect(table.querySelectorAll('tbody tr')).toHaveLength(1);
   });
 
@@ -184,7 +184,7 @@ describe('trade offers panel', () => {
       .find((x) => /From village/.test(x.textContent ?? '')) as HTMLTableElement;
     expect(table).toBeTruthy();
     expect([...table.querySelectorAll('thead th')].map((th) => th.textContent))
-      .toEqual(['Offer', 'For', 'From village', 'Max delivery', 'Ratio', 'Expires', 'Action']);
+      .toEqual(['Offer', 'For', 'From village', 'Max delivery', 'Pay per 1', 'Expires', 'Action']);
     const second = table.querySelector('tbody tr td:nth-child(3)')!;
     // The village label plus its coordinates ("Ala's village 5|5"), not the bare player name the board's column shows.
     expect(second.textContent).toBe(`${villageLabelOf(g, home)} ${formatCoords(home.x, home.y)}`);
@@ -363,6 +363,31 @@ describe('filtering the global market by who posted', () => {
 
     fireEvent.change(selectByLabel(panel, 'Posted by:'), { target: { value: 'bot' } });
     expect(panel.textContent).toContain('1 / 2');
+  });
+});
+
+describe('filtering the global market by price', () => {
+  it('keeps offers at or below the maximum paid per unit received', async () => {
+    g.tradeOffers = [
+      offer({ id: 'cheap', fromId: 'bot_test' }), // wants 60 iron for 100 wood
+      offer({ id: 'pricey', fromId: 'bot_test', want: { wood: 0, clay: 0, iron: 150 } }),
+    ];
+    stubServer(g);
+    await useGameStore.getState().boot();
+    render(<MarketScreen />);
+    const panel = globalMarketPanel();
+    const rows = () => [...panel.querySelectorAll('tbody tr')];
+    expect(rows()).toHaveLength(2);
+
+    const field = [...panel.querySelectorAll('label')]
+      .find((l) => l.textContent?.startsWith(t('market.boardMaxRatio')))!;
+    const input = field.querySelector('input[type="number"]') as HTMLInputElement;
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: '1' } });
+
+    expect(rows()).toHaveLength(1);
+    expect(panel.textContent).toContain('60');
+    expect(panel.textContent).not.toContain('150');
   });
 });
 

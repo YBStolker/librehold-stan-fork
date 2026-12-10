@@ -47,7 +47,7 @@ interface OfferGroup {
   offer: TradeOffer;
   ids: string[];
   travelMs: number | null;
-  ratio: number;
+  ratio: number; // the taker's price: what they pay per unit they receive
 }
 
 /** Groups the offers of my own list by deal, keeping every copy. */
@@ -334,7 +334,7 @@ interface BoardRow {
   name: string;
   isBot: boolean;
   travelMs: number | null;
-  ratio: number; // what you receive per unit you give, e.g. 0.7
+  ratio: number; // what the taker pays per unit they receive: want / give, e.g. 1.2
 }
 
 /** A row of the global board: identical offers (same player, same delivery time) collapsed into one line,
@@ -359,7 +359,7 @@ function BoardPanel() {
   const [giveFilter, setGiveFilter] = useState<'any' | Resource>('any');
   const [posterFilter, setPosterFilter] = useState<'any' | 'human' | 'bot'>('any');
   const [maxHours, setMaxHours] = useState('');
-  const [minRatio, setMinRatio] = useState('');
+  const [maxRatio, setMaxRatio] = useState('');
   const [sortBy, setSortBy] = useState<'time' | 'expiry' | 'ratio'>('time');
 
   if (!game) return null;
@@ -382,7 +382,7 @@ function BoardPanel() {
   if (posterFilter !== 'any') rows = rows.filter((r) => r.isBot === (posterFilter === 'bot'));
   const maxMs = Number(maxHours) * 3_600_000;
   if (maxHours && !Number.isNaN(maxMs)) rows = rows.filter((r) => r.travelMs !== null && r.travelMs <= maxMs);
-  if (minRatio && !Number.isNaN(Number(minRatio))) rows = rows.filter((r) => r.ratio >= Number(minRatio));
+  if (maxRatio && !Number.isNaN(Number(maxRatio))) rows = rows.filter((r) => r.ratio <= Number(maxRatio));
 
   const byTime = (a: BoardRow, b: BoardRow) => (a.travelMs ?? Infinity) - (b.travelMs ?? Infinity);
   rows.sort(sortBy === 'time' ? byTime : sortBy === 'expiry' ? (a, b) => a.offer.expiresAt - b.offer.expiresAt : (a, b) => a.ratio - b.ratio || byTime(a, b));
@@ -441,8 +441,8 @@ function BoardPanel() {
           {t('market.boardHours')}
         </label>
         <label className="inline-flex items-center gap-1.5">
-          {t('market.boardMinRatio')}
-          <NumberInput value={Number(minRatio) || 0} onValue={(n) => { setMinRatio(n === 0 ? '' : String(n)); setPage(0); }}
+          {t('market.boardMaxRatio')}
+          <NumberInput value={Number(maxRatio) || 0} onValue={(n) => { setMaxRatio(n === 0 ? '' : String(n)); setPage(0); }}
             min={0} step={0.1} className="w-14 px-1 border border-wood-border rounded bg-white/50 tabular-nums" />
         </label>
         <label className="inline-flex items-center gap-1.5">
