@@ -2,7 +2,7 @@ import type { Command, GameState, ResourceSet } from '../../engine/types';
 import { t, useT } from '../../i18n/i18n';
 import { COMMAND_ICON, commandEnds } from '../villageName';
 import { useClock } from '../useClock';
-import { AutoFarmBadge } from './BotTag';
+import { AutoFarmTag } from './BotTag';
 import { Countdown } from './Countdown';
 import { PixelIcon } from '../pixelIcons';
 import { ResourceList } from './ResourceList';
@@ -76,7 +76,7 @@ export function CommandsTable({ rows }: { rows: readonly CommandRow[] }) {
           <tr key={r.id}>
             <td><PixelIcon name={COMMAND_ICON[r.type]} size={16} label={t(`rally.cmd.${r.type}`)} /></td>
             <td className="text-[11px]" data-label={t('overview.route')}>
-              {r.ends.from} → {r.ends.to}{r.autoFarm && <AutoFarmBadge />}
+              {r.ends.from} → {r.ends.to}{r.autoFarm && <AutoFarmTag />}
             </td>
             <td data-label={t('overview.units')}>
               <span className="inline-flex items-center gap-1.5 flex-wrap">

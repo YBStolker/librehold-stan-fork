@@ -11,17 +11,8 @@ export function BotTag() {
   return <Tag className="bot-tag font-semibold uppercase">{t('player.bot')}</Tag>;
 }
 
-/** The auto-farm's mark in a report, in words: the heading and the report list have room for them. */
+/** The auto-farm's mark, in words, wherever it appears: a report heading, the report list or a movements table. */
 export function AutoFarmTag() {
   const t = useT();
   return <Tag className="border border-wood-border font-body font-normal text-muted">{t('reports.autoFarmTag')}</Tag>;
-}
-
-/**
- * The same mark where the line is tight: a Movements row puts it after a route that already fills the cell, so the
- * words wrapped mid-word and pushed the row taller. Two letters, never broken; the words are the tooltip.
- */
-export function AutoFarmBadge() {
-  const t = useT();
-  return <Tag className="border border-wood-border font-body font-normal text-muted uppercase" title={t('reports.autoFarmTag')}>{t('movements.autoFarmBadge')}</Tag>;
 }

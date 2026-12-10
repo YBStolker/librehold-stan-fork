@@ -291,28 +291,27 @@ describe('movements panel and the Overview share one table', () => {
 describe('movements panel auto-farm marks', () => {
   const rows = (container: HTMLElement) => [...container.querySelectorAll('tbody tr')];
 
-  it('tags an auto-farm march with a short badge, whose tooltip is the wording the reports use', () => {
+  it('tags an auto-farm march with the same words the reports use', () => {
     addCommand(g, { type: 'attack', originId: other.id, targetId: home.id, units: { spear: 40 }, autoFarm: true });
     addCommand(g, { type: 'attack', originId: other.id, targetId: home.id, units: { sword: 5 } });
     const { container } = show(<MovementsPanel />);
-    expect(screen.getAllByText(t('movements.autoFarmBadge'))).toHaveLength(1);
-    // The badge sits on the route, next to the villages it goes between, and names itself on hover.
+    expect(screen.getAllByText(t('reports.autoFarmTag'))).toHaveLength(1);
+    // The tag sits on the route, next to the villages it goes between.
     const routeCells = [...container.querySelectorAll('tbody td[data-label]')].filter((td) => td.getAttribute('data-label') === t('overview.route'));
-    expect(routeCells.filter((td) => td.textContent?.includes(t('movements.autoFarmBadge')))).toHaveLength(1);
-    expect(routeCells[0]!.querySelector(`[title="${t('reports.autoFarmTag')}"]`)).toBeTruthy();
+    expect(routeCells.filter((td) => td.textContent?.includes(t('reports.autoFarmTag')))).toHaveLength(1);
   });
 
   it('tags the way home of an auto-farm raid too, which the server carries over', () => {
     addCommand(g, { type: 'return', originId: home.id, targetId: other.id, units: { spear: 9 }, autoFarm: true, farm: true });
     show(<MovementsPanel />);
-    expect(screen.getByText(t('movements.autoFarmBadge'))).toBeTruthy();
+    expect(screen.getByText(t('reports.autoFarmTag'))).toBeTruthy();
   });
 
   it('leaves a raid the player sent by hand untagged, even though the farm assistant sent it', () => {
     addCommand(g, { type: 'attack', originId: other.id, targetId: home.id, units: { spear: 40 }, farm: true });
     const { container } = show(<MovementsPanel />);
     expect(rows(container)).toHaveLength(1);
-    expect(screen.queryByText(t('movements.autoFarmBadge'))).toBeNull();
+    expect(screen.queryByText(t('reports.autoFarmTag'))).toBeNull();
   });
 
   it('hides the auto-farm marches and brings them back when unticked', () => {
@@ -325,7 +324,7 @@ describe('movements panel auto-farm marks', () => {
     fireEvent.click(box);
     expect(rows(container)).toHaveLength(1);
     // The only "auto-farm" left on screen is the toggle's own label.
-    expect([...container.querySelectorAll('tbody td')].some((td) => td.textContent === t('movements.autoFarmBadge'))).toBe(false);
+    expect([...container.querySelectorAll('tbody td')].some((td) => td.textContent === t('reports.autoFarmTag'))).toBe(false);
     // The choice is a browser preference, so it outlives the card unmounting with its last movement.
     expect(useUiStore.getState().prefs.movementsHideAutoFarm).toBe(true);
     fireEvent.click(box);

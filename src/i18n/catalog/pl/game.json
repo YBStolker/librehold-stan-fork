@@ -1375,7 +1375,6 @@
     "merchantOne": "{m} kupiec",
     "merchantMany": "{m} kupców",
     "hideAutoFarm": "Ukryj auto-farmę",
-    "autoFarmHidden": "W drodze jest teraz tylko auto-farma, a jest ona ukryta.",
-    "autoFarmBadge": "AF"
+    "autoFarmHidden": "W drodze jest teraz tylko auto-farma, a jest ona ukryta."
   }
 }
