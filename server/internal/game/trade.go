@@ -3,7 +3,6 @@ package game
 import (
 	"math"
 	"sort"
-	"strconv"
 )
 
 // Player to player trades. A trade is an offer: send me these resources, bring back those. A post sits on the public
@@ -40,10 +39,10 @@ func CreateTradeOffer(w World, actor PlayerID, in TradeOfferInput) (*TradeOffer,
 	return offers[0], nil
 }
 
-// CreateTradeOffers posts up to `copies` identical copies of one offer in a single unit of work. The board cap,
-// the village's resources and its free merchants decide how many actually go up: it posts as many as fit and
-// returns them, so a request for ten copies with room for six leaves six on the board. When not even one fits,
-// the reasons come back as blockers and nothing is reserved. The copies are created in one unit of work at one
+// CreateTradeOffers posts up to `copies` identical copies of one offer in a single unit of work. The village's
+// resources and its free merchants decide how many actually go up: it posts as many as fit and returns them, so a
+// request for ten copies with resources or merchants for six leaves six on the board. When not even one fits, the
+// reasons come back as blockers and nothing is reserved. The copies are created in one unit of work at one
 // timestamp, so no taker can slip in between them.
 func CreateTradeOffers(w World, actor PlayerID, in TradeOfferInput, copies int) ([]*TradeOffer, error) {
 	if !w.Config().TradingEnabled {
@@ -60,7 +59,6 @@ func CreateTradeOffers(w World, actor PlayerID, in TradeOfferInput, copies int) 
 	}
 	delivery := normalizeDelivery(in.MaxDeliveryMs)
 	offers := w.TradeOffersFrom(origin.ID)
-	known, active := postsAt(offers, w, actor, origin.ID, dealKey(origin.ID, give, want, delivery))
 
 	giveTotal, wantTotal := SumResources(give), SumResources(want)
 	var blockers []Blocker
@@ -68,8 +66,7 @@ func CreateTradeOffers(w World, actor PlayerID, in TradeOfferInput, copies int) 
 	case !hasMarket(origin):
 		blockers = append(blockers, Blocker{"kind": "noMarket"})
 	case giveTotal <= 0:
-		// A deal swaps resources: an offer that gives nothing is a request for a gift, and because it reserves
-		// nothing it would also post for free past the board cap. Both sides are required.
+		// A deal swaps resources: an offer that gives nothing is a request for a gift. Both sides are required.
 		blockers = append(blockers, Blocker{"kind": "empty"})
 	case wantTotal <= 0:
 		blockers = append(blockers, Blocker{"kind": "empty"})
@@ -92,8 +89,8 @@ func CreateTradeOffers(w World, actor PlayerID, in TradeOfferInput, copies int) 
 	// cannot fix. The market's level is the merchant count, so a share larger than the whole market is the same
 	// answer as a target that cannot hold it — a smaller offer, not a wait.
 	// Every post books, copies included: each copy a taker picks up ships its own haul, so a shared booking would
-	// let a village promise more than its market can carry. The board cap counts distinct deals only, so that — not
-	// the merchant pool — is what stops a village filling itself up with copies.
+	// let a village promise more than its market can carry. The merchant pool is therefore what bounds how many
+	// posts, distinct or not, a village can keep out at once.
 	reserved, free := 0, 0
 	if SumResources(give) > 0 {
 		reserved = MerchantsNeeded(give)
@@ -105,9 +102,6 @@ func CreateTradeOffers(w World, actor PlayerID, in TradeOfferInput, copies int) 
 		case reserved > free:
 			blockers = append(blockers, Blocker{"kind": "merchants", "needed": reserved, "available": free})
 		}
-	}
-	if !known && active >= TradeBalance.PublicPerVillage {
-		blockers = append(blockers, Blocker{"kind": "boardFull"})
 	}
 	if len(blockers) > 0 {
 		return nil, Blocked("create-trade-offer", blockers...)
@@ -144,42 +138,6 @@ func CreateTradeOffers(w World, actor PlayerID, in TradeOfferInput, copies int) 
 	}
 	Touch(w, origin)
 	return out, nil
-}
-
-// postsAt scans one already-loaded offer list for the two facts a post needs: whether the same deal is already
-// out, and how many distinct deals this village has. Loading the list once matters for a batch, which would
-// otherwise scan the whole board on every copy on Postgres.
-func postsAt(offers []*TradeOffer, w World, actor PlayerID, originID, key string) (known bool, active int) {
-	seen := make(map[string]bool)
-	for _, o := range offers {
-		if o.FromID != actor || !tradeOfferReady(w, o) {
-			continue
-		}
-		k := postKey(o)
-		if k == key {
-			known = true
-		}
-		if o.OriginID == originID && !seen[k] {
-			seen[k] = true
-			active++
-		}
-	}
-	return known, active
-}
-
-// dealKey is the one identity of a deal, used both for "is this a copy of something already out" (so free of the
-// board cap) and for counting the distinct deals that fill it. The two must agree: if they did not, one option of a
-// deal could be cap-free and a distinct post at the same time.
-func dealKey(originID string, give, want Resources, maxDeliveryMs int64) string {
-	return originID + "|" + postAmounts(give) + "|" + postAmounts(want) + "|" + strconv.FormatInt(maxDeliveryMs, 10)
-}
-
-func postKey(o *TradeOffer) string { return dealKey(o.OriginID, o.Give, o.Want, o.MaxDeliveryMs) }
-
-func postAmounts(r Resources) string {
-	return strconv.FormatFloat(r.Wood, 'f', -1, 64) + "," +
-		strconv.FormatFloat(r.Clay, 'f', -1, 64) + "," +
-		strconv.FormatFloat(r.Iron, 'f', -1, 64)
 }
 
 // normalizeDelivery clamps a posted delivery limit to the world's band and treats 0 as unlimited.

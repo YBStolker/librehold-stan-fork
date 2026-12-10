@@ -32,7 +32,6 @@ export function guideParams(): Record<string, string | number> {
     tradeOfferHours: TRADE_BALANCE.offerExpiryMs / 3_600_000,
     tradeOfferMinHours: WORLD_LIMITS.tradeOfferDurationHrs.min,
     tradeOfferMaxHours: WORLD_LIMITS.tradeOfferDurationHrs.max,
-    publicPerVillage: TRADE_BALANCE.publicPerVillage,
     tradeMinDeliveryHours: TRADE_BALANCE.minDeliveryMs / 3_600_000,
     tradeMaxDeliveryHours: TRADE_BALANCE.maxDeliveryMs / 3_600_000,
     tradeMinRatio: TRADE_BALANCE.minRatio,

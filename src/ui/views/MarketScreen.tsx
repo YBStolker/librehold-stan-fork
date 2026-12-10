@@ -178,7 +178,6 @@ function OfferRow({ group, villageId, showOrigin }: { group: OfferGroup; village
 function OffersPanel({ villageId }: { villageId: string }) {
   const game = useGameStore((s) => s.game);
   const createOffer = useGameStore((s) => s.createTradeOffer);
-  const pushError = useGameStore((s) => s.pushError);
   useT();
   const [form, setForm] = useState<{ maxHours: number; copies: number; give: ResourceSet; want: ResourceSet }>({
     maxHours: 0, copies: 1, give: { wood: 0, clay: 0, iron: 0 }, want: { wood: 0, clay: 0, iron: 0 },
@@ -200,13 +199,10 @@ function OffersPanel({ villageId }: { villageId: string }) {
     postBlockers.push(t('market.ratioBand', { min: TRADE_BALANCE.minRatio, max: TRADE_BALANCE.maxRatio }));
   }
 
-  // One post may go up several times, so several takers can each take a smaller piece. The cap counts *distinct*
-  // deals of this village (server: PublicPerVillage per origin), so more copies of a deal already out are free of
-  // it — mirror that here so the form does not block a legitimate copy. The server posts as many copies as the
-  // village can pay for and has merchants for, so the form has no ceiling of its own.
+  // One post may go up several times, so several takers can each take a smaller piece. The server posts as many
+  // copies as the village can pay for and has free merchants for, so the form has no ceiling of its own.
   const copies = Math.max(1, Math.floor(form.copies) || 1);
-  // The delivery limit is part of a deal's identity on the server (dealKey), so a different limit is a new post:
-  // leaving it out here would promise a free copy of a post the server counts against the cap.
+  // The delivery limit is part of the deal this form posts, so the count below only matches the exact deal asked for.
   const deliveryMs = normalizeDelivery(Math.round(form.maxHours * 3_600_000));
   const sameDeal = (o: TradeOffer) => o.fromId === HUMAN_ID && o.originId === villageId
     && o.maxDeliveryMs === deliveryMs
@@ -227,15 +223,6 @@ function OffersPanel({ villageId }: { villageId: string }) {
     const done = Math.min(n, Math.max(0, countSameDeal() - before));
     setPostedMsg(done === n ? '' : t('market.postedSome', { done, n }));
   };
-  // Same key the server counts (postKey: amounts, delivery limit), kept to this village because its merchants
-  // deliver and so its own posts are what fill its slots.
-  const myDeals = new Set(g.tradeOffers.filter((o) => o.fromId === HUMAN_ID && o.originId === villageId)
-    .map((o) => `${RESOURCES.map((r) => `${o.give[r]}:${o.want[r]}`).join(',')}|${o.maxDeliveryMs}`)).size;
-  const freeCopies = g.tradeOffers.some(sameDeal);
-  const atCap = myDeals >= TRADE_BALANCE.publicPerVillage;
-  /** The refusal a new deal meets once this village's slots are taken; a copy of a deal already out is still free. */
-  const capText = t('market.boardFullHint', { max: TRADE_BALANCE.publicPerVillage });
-  if (atCap && !freeCopies) postBlockers.push(capText);
   // At least one copy must fit: the server posts whatever number the village can pay for and has merchants for.
   // Asking for more is allowed; the copies that do not fit come back as the posted count.
   const village = g.villages[villageId];
@@ -281,8 +268,7 @@ function OffersPanel({ villageId }: { villageId: string }) {
       {mine.length === 0 ? (
         <p className="text-muted italic">{t('market.offersEmpty')}</p>
       ) : null}
-      <details className={g.tradeOffers.length === 0 ? '' : 'pt-1'}
-        onToggle={(e) => { if (e.currentTarget.open && atCap && !freeCopies) pushError(capText); }}>
+      <details className={g.tradeOffers.length === 0 ? '' : 'pt-1'}>
         <summary className="cursor-pointer font-medium">{t('market.postOffer')}</summary>
         <div className="mt-2 space-y-2">
           <label>{t('market.deliveryLabel')}{' '}
@@ -313,7 +299,6 @@ function OffersPanel({ villageId }: { villageId: string }) {
             <NumberInput min={1} step={1}
               className="w-14 px-1 border border-wood-border rounded bg-white/50 tabular-nums"
               value={form.copies} onValue={(n) => setForm((f) => ({ ...f, copies: n }))} />
-            {freeCopies && <span className="text-muted text-[11px]">{t('market.copiesFree')}</span>}
           </label>
           <span className="inline-flex items-center gap-2">
             <button className="btn" disabled={postBlockers.length > 0} title={postBlockers.join('\n')}

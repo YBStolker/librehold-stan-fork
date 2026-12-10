@@ -146,12 +146,13 @@ poster's village gives, and what the taker brings back.
   limit (1–24 merchant hours, or unlimited). There are no targeted offers: a player who wants to trade with one particular
   neighbour simply posts the deal that neighbour needs.
 - An offer waits out the world's **trade offer duration** before it lapses (`TradeOfferDurationHrs`): 24 real hours by
-  default, settable from 1 to 720. That is wall-clock time, so a faster world does not shorten it. A village may keep
-  `PublicPerVillage` (6) *different* deals out, so a player's cap is that times their village count;
-  **copies of a deal already on the board are free of that cap**, so one deal can be split into many copies and several takers
-  can each pick up a piece. There is no world-wide limit on the board. Posting reserves the give side on the spot, so the
-  village must hold it. One `create-trade-offer` order can ask for several copies (`copies`): the server posts as many as the
-  village can pay for and has free merchants for, all at one timestamp, and leaves the rest refused. The two sides must stay
+  default, settable from 1 to 720. That is wall-clock time, so a faster world does not shorten it. A village can keep as
+  many different deals out as its free merchants can carry: posting books the merchants for the give side, so the
+  merchant pool — not a count of posts — is the limit. Copies are ordinary posts too, each booking its own merchants,
+  but splitting a deal lets several takers each pick up a piece. There is no world-wide limit on the board. Posting
+  reserves the give side on the spot, so the village must hold it. One `create-trade-offer` order can ask for
+  several copies (`copies`): the server posts as many as the village can pay for and has free merchants for, all at one
+  timestamp, and leaves the rest refused. The two sides must stay
   within **0.5–2** of each other (what the post wants per unit it gives), so a post cannot be a resource store or a quiet gift
   to another account. A fresh post also cannot be withdrawn for **10 game minutes**, so the market cannot be emptied the moment
   a raid appears. If the village is conquered or abandoned, its offers leave the board and their reserved shares go to the old

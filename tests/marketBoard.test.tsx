@@ -475,63 +475,21 @@ describe('posting a deal several times', () => {
     expect(await screen.findByText(t('market.postedSome', { done: 3, n: 5 }))).toBeTruthy();
   });
 
-  /** Fill this village's public-post slots with distinct deals, so it has no room for another new deal. The market
-   * is raised so that the six booked posts (one merchant each) leave merchants free: these tests are about the
-   * board cap, and a market too small would refuse the posts for the other reason. */
-  const fillBoard = () => {
-    home.buildings.market = 8; // 8 merchants, 6 of them booked by the posts below
-    g.tradeOffers = Array.from({ length: TRADE_BALANCE.publicPerVillage }, (_, i) => offer({
+  it('does not cap the number of different offers; free merchants are the limit', async () => {
+    home.buildings.market = 20; // 110 merchants
+    g.tradeOffers = Array.from({ length: 9 }, (_, i) => offer({
       id: `mine${i}`, fromId: HUMAN_ID, originId: home.id, maxDeliveryMs: 0,
       give: { wood: 10 + i, clay: 0, iron: 0 }, want: { wood: 0, clay: 0, iron: 5 + i },
     }));
-  };
-
-  it('does not call a post a free copy when only its delivery limit differs', async () => {
-    // The server counts the delivery limit as part of a deal (dealKey), so the same amounts at another limit is a
-    // new post and has to fill a slot. Saying "free copies" here would promise what the refusal denies.
-    fillBoard();
     stubServer(g);
     await useGameStore.getState().boot();
     render(<MarketScreen />);
     const { nums, submit } = openForm();
-    fireEvent.focus(nums[1]!); fireEvent.change(nums[1]!, { target: { value: '10' } });
-    fireEvent.focus(nums[6]!); fireEvent.change(nums[6]!, { target: { value: '5' } });
-    // The first open deal is exactly 10 wood for 5 iron at "no limit"; give this post a limit instead.
-    fireEvent.focus(nums[0]!); fireEvent.change(nums[0]!, { target: { value: '2' } });
-    expect(submit()).toHaveProperty('disabled', true);
-    expect(submit().getAttribute('title')).toContain(t('market.boardFullHint', { max: TRADE_BALANCE.publicPerVillage }));
-  });
-
-  it('treats the same amounts at the same limit as a free copy', async () => {
-    fillBoard();
-    stubServer(g);
-    await useGameStore.getState().boot();
-    render(<MarketScreen />);
-    const { nums, submit } = openForm();
-    // Same amounts and the same "no limit" as the first open deal, so this is a copy of it and free of the cap.
-    fireEvent.focus(nums[1]!); fireEvent.change(nums[1]!, { target: { value: '10' } });
-    fireEvent.focus(nums[6]!); fireEvent.change(nums[6]!, { target: { value: '5' } });
+    fireEvent.focus(nums[1]!); fireEvent.change(nums[1]!, { target: { value: '100' } });
+    fireEvent.focus(nums[6]!); fireEvent.change(nums[6]!, { target: { value: '50' } });
+    // Nine distinct deals are out, more than the old six-post cap; the merchants they booked still leave room.
     expect(submit()).toHaveProperty('disabled', false);
     expect(submit().getAttribute('title')).toBe('');
-  });
-
-  it('counts the cap per village, not pooled across the villages I own', async () => {
-    // A second village of mine: under a pooled cap its slots would top up this village's three, and a fourth deal
-    // here would go up. The cap is per origin village, so this village's own three fill it.
-    const second: Village = { ...home, id: 'second', x: home.x + 1, y: home.y + 1 };
-    g.villages[second.id] = second;
-    g.players[HUMAN_ID] = { ...g.players[HUMAN_ID]!, villageIds: [home.id, second.id] };
-    fillBoard();
-    stubServer(g);
-    await useGameStore.getState().boot();
-    // Boot may recall another village from a previous test; this deal is posted from `home`, so make it active.
-    useGameStore.getState().setActiveVillage(home.id);
-    render(<MarketScreen />);
-    const { nums, submit } = openForm();
-    fireEvent.focus(nums[1]!); fireEvent.change(nums[1]!, { target: { value: '77' } });
-    fireEvent.focus(nums[6]!); fireEvent.change(nums[6]!, { target: { value: '5' } });
-    expect(submit()).toHaveProperty('disabled', true);
-    expect(submit().getAttribute('title')).toContain(t('market.boardFullHint', { max: TRADE_BALANCE.publicPerVillage }));
   });
 
   it('refuses a post whose two sides are outside the ratio band', async () => {
@@ -552,29 +510,6 @@ describe('posting a deal several times', () => {
     render(<MarketScreen />);
     const { panel } = openForm();
     expect(panel.textContent).not.toContain('left today');
-  });
-
-  it('raises the refusal in the toast when the form is opened at the cap', async () => {
-    fillBoard();
-    stubServer(g);
-    await useGameStore.getState().boot();
-    render(<MarketScreen />);
-    useGameStore.getState().clearError();
-    openForm();
-    expect(useGameStore.getState().lastError).toBe(t('market.boardFullHint', { max: TRADE_BALANCE.publicPerVillage }));
-  });
-
-  it('still lets a copy of a deal already out be posted after that warning', async () => {
-    // The warning is about new deals. A copy needs no slot, so the form stays usable at the cap.
-    fillBoard();
-    stubServer(g);
-    await useGameStore.getState().boot();
-    render(<MarketScreen />);
-    const { nums, submit } = openForm();
-    fireEvent.focus(nums[1]!); fireEvent.change(nums[1]!, { target: { value: '10' } });
-    fireEvent.focus(nums[6]!); fireEvent.change(nums[6]!, { target: { value: '5' } });
-    expect(submit()).toHaveProperty('disabled', false);
-    expect(submit().getAttribute('title')).toBe('');
   });
 
   it('refuses a post the village has no free merchants for', async () => {

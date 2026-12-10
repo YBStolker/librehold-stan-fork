@@ -94,34 +94,33 @@ func TestTradeOfferLifecycle(t *testing.T) {
 		}
 	})
 
-	t.Run("create: the public board is capped per distinct offer, not per copy", func(t *testing.T) {
+	t.Run("create: free merchants cap distinct deals, not a deal count", func(t *testing.T) {
 		w, a, _ := tradeWorld(t, 5)
-		// Every post books its own merchants, copies included, so the market has to carry six deals plus ten copies
-		// of one of them; the cap is what this test is about, not the merchant pool.
+		// More merchants than the old six-post cap, and stock for every post below.
 		a.Buildings[game.BMarket] = 20 // 110 merchants
 		a.Resources = game.Resources{Wood: 1000, Clay: 1000, Iron: 1000}
-		// h1 owns one village, so the cap is the per-village allotment of *different* deals.
-		for i := 0; i < game.TradeBalance.PublicPerVillage; i++ {
-			if _, err := game.CreateTradeOffer(w, "h1", game.TradeOfferInput{OriginID: a.ID, Give: game.Resources{Wood: 10 + float64(i)}, Want: game.Resources{Clay: 10 + float64(i)}}); err != nil {
-				t.Fatal(err)
+		// Twelve different deals, twice the old per-village cap: each one books one merchant.
+		for i := 0; i < 12; i++ {
+			in := game.TradeOfferInput{OriginID: a.ID, Give: game.Resources{Wood: 10 + float64(i)}, Want: game.Resources{Clay: 10 + float64(i)}}
+			if _, err := game.CreateTradeOffer(w, "h1", in); err != nil {
+				t.Fatalf("distinct deal %d: %v", i, err)
 			}
 		}
-		if !slices.Contains(offerKinds(t, func() error {
-			_, e := game.CreateTradeOffer(w, "h1", game.TradeOfferInput{OriginID: a.ID, Give: game.Resources{Wood: 999}, Want: game.Resources{Clay: 5}})
-			return e
-		}), "boardFull") {
-			t.Fatal("a new deal over the cap should be refused")
+		if got := game.MerchantsAvailable(w, a); got != 98 {
+			t.Fatalf("%d merchants free after twelve one-merchant deals, want 98", got)
 		}
 
-		// Copies of a deal that is already out are free, however many: they are the same offer, split for several
-		// takers. Ten copies of the first deal must all go up while the board is nominally full.
+		// Copies are separate posts too: they book their own merchants, so the same pool bounds them.
 		for i := 0; i < 10; i++ {
 			if _, err := game.CreateTradeOffer(w, "h1", game.TradeOfferInput{OriginID: a.ID, Give: game.Resources{Wood: 10}, Want: game.Resources{Clay: 10}}); err != nil {
-				t.Fatalf("copy %d of a known deal was refused: %v", i, err)
+				t.Fatalf("copy %d: %v", i, err)
 			}
 		}
+		if got := game.MerchantsAvailable(w, a); got != 88 {
+			t.Fatalf("%d merchants free after ten copies, want 88", got)
+		}
 
-		// Every copy reserves its share, so the village must hold the whole batch; posting more is refused rather
+		// Every post reserves its share, so the village must hold the whole batch; posting more is refused rather
 		// than driving the stock negative.
 		w2, a2v, _ := tradeWorld(t, 5)
 		a2v.Resources = game.Resources{Wood: 100}
@@ -133,20 +132,6 @@ func TestTradeOfferLifecycle(t *testing.T) {
 		}
 		if a2v.Resources.Wood < 0 {
 			t.Fatalf("a refused post must not reserve anything, wood %v", a2v.Resources.Wood)
-		}
-
-		// A second village has its own allotment, but the first village's slots do not refill: the cap is per origin
-		// village, because it is that village's merchants that deliver.
-		a2 := gametest.AddStartVillage(w, "h1", a.X+7, a.Y+9)
-		a2.Buildings[game.BMarket] = 5
-		if _, err := game.CreateTradeOffer(w, "h1", game.TradeOfferInput{OriginID: a2.ID, Give: game.Resources{Wood: 5}, Want: game.Resources{Clay: 5}}); err != nil {
-			t.Fatalf("a second village brings its own slots: %v", err)
-		}
-		if !slices.Contains(offerKinds(t, func() error {
-			_, e := game.CreateTradeOffer(w, "h1", game.TradeOfferInput{OriginID: a.ID, Give: game.Resources{Wood: 777}, Want: game.Resources{Clay: 5}})
-			return e
-		}), "boardFull") {
-			t.Fatal("owning a second village must not top up the first village's cap")
 		}
 	})
 
@@ -398,31 +383,12 @@ func TestTradeOfferBatchCreateAndCancel(t *testing.T) {
 		if got := game.MerchantsAvailable(w, a); got != 0 {
 			t.Fatalf("%d free merchants after a full batch, want 0", got)
 		}
+		before := a.Resources.Wood
 		if !slices.Contains(offerKinds(t, func() error {
 			_, e := game.CreateTradeOffers(w, "h1", input, 1)
 			return e
 		}), "merchants") {
 			t.Fatal("another copy should be refused for merchants")
-		}
-	})
-
-	t.Run("create: a new deal at the board cap is refused before anything moves", func(t *testing.T) {
-		w, a, _ := tradeWorld(t, 5)
-		a.Buildings[game.BMarket] = 20
-		a.Resources = game.Resources{Wood: 5000, Clay: 5000, Iron: 5000}
-		for i := 0; i < game.TradeBalance.PublicPerVillage; i++ {
-			in := game.TradeOfferInput{OriginID: a.ID, Give: game.Resources{Wood: 10 + float64(i)}, Want: game.Resources{Clay: 10 + float64(i)}}
-			if _, err := game.CreateTradeOffers(w, "h1", in, 1); err != nil {
-				t.Fatal(err)
-			}
-		}
-		before := a.Resources.Wood
-		in := game.TradeOfferInput{OriginID: a.ID, Give: game.Resources{Wood: 999}, Want: game.Resources{Clay: 5}}
-		if !slices.Contains(offerKinds(t, func() error {
-			_, e := game.CreateTradeOffers(w, "h1", in, 10)
-			return e
-		}), "boardFull") {
-			t.Fatal("a new deal over the cap should be refused")
 		}
 		if a.Resources.Wood != before {
 			t.Fatal("a refused batch must not reserve resources")
@@ -728,9 +694,8 @@ func TestAPlainMarketTradeIsStillRecallable(t *testing.T) {
 	}
 }
 
-// TestOneSidedOffersAreRefused closes the free route past the board cap: an offer with nothing on its give side
-// reserves no resources, so before this check a player could post unlimited copies of a "give nothing, want 1000"
-// deal while the cap saw every copy as a known post.
+// TestOneSidedOffersAreRefused keeps the board a swap: an offer with nothing on one side is a gift request or a
+// free hand-out, not a trade, and it would reserve no resources or merchants.
 func TestOneSidedOffersAreRefused(t *testing.T) {
 	w, a, _ := tradeWorld(t, 5)
 	for _, in := range []game.TradeOfferInput{
@@ -743,32 +708,6 @@ func TestOneSidedOffersAreRefused(t *testing.T) {
 		}), "empty") {
 			t.Fatalf("a one-sided offer should be refused as empty: %+v", in)
 		}
-	}
-}
-
-// TestDeliveryVariantsStillCountAgainstTheCap pins the shared deal identity: the delivery limit is part of a deal, so
-// both the "copy of something already out" test and the cap count must use it, or a variant would be cap-free.
-func TestDeliveryVariantsStillCountAgainstTheCap(t *testing.T) {
-	w, a, _ := tradeWorld(t, 5)
-	// One merchant per distinct post is booked on creation, so the market has to be able to carry the whole board.
-	a.Buildings[game.BMarket] = game.TradeBalance.PublicPerVillage
-	base := game.TradeOfferInput{OriginID: a.ID, Give: game.Resources{Wood: 100}, Want: game.Resources{Iron: 50}}
-	// One variant per slot the village has: each is a distinct deal, so each fills one.
-	for i := 0; i < game.TradeBalance.PublicPerVillage; i++ {
-		in := base
-		in.MaxDeliveryMs = int64(2+i) * 3_600_000
-		if _, err := game.CreateTradeOffer(w, "h1", in); err != nil {
-			t.Fatalf("post %d: %v", i, err)
-		}
-	}
-	// The slots are full, so one more variant is refused rather than slipping past the cap as "a copy".
-	in := base
-	in.MaxDeliveryMs = int64(2+game.TradeBalance.PublicPerVillage) * 3_600_000
-	if !slices.Contains(offerKinds(t, func() error {
-		_, e := game.CreateTradeOffer(w, "h1", in)
-		return e
-	}), "boardFull") {
-		t.Fatal("a variant past the cap should be refused")
 	}
 }
 

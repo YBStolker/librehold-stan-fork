@@ -14,7 +14,7 @@ export const WORLD_LIMITS = worldLimits;
 export const MAP = map as Omit<typeof map, 'density'> & { density: Record<BarbarianDensity, number> };
 
 export const TRADE_BALANCE = tradeBalance as {
-  offerExpiryMs: number; publicPerVillage: number; minDeliveryMs: number; maxDeliveryMs: number; merchantCurveAt: number;
+  offerExpiryMs: number; minDeliveryMs: number; maxDeliveryMs: number; merchantCurveAt: number;
   minRatio: number; maxRatio: number; withdrawDelayMs: number;
 };
 export const COMMAND_BALANCE = commandBalance;

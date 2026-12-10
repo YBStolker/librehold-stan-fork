@@ -301,7 +301,7 @@ func takeBoardOffer(w World, botID PlayerID, v *Village) bool {
 	// Cheapest deal first: least given away per unit received.
 	sort.SliceStable(picks, func(i, j int) bool { return picks[i].value < picks[j].value })
 	o := picks[0].offer
-	// Take as many copies as the village's resources and merchants allow, at most the player's board cap.
+	// Take as many copies as the village's resources and merchants allow.
 	n := 1
 	for _, other := range picks {
 		if other.offer.FromID == o.FromID && other.offer.OriginID == o.OriginID &&
