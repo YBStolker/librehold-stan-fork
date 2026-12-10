@@ -160,6 +160,10 @@ func TestInstantSightRadiusAndFieldBattlesDefaults(t *testing.T) {
 	if !game.FieldBattlesOn(&instant) || !game.FieldBattlesOn(&long) {
 		t.Error("field battles should be on in every world by default")
 	}
+	if instant.TradingEnabled || !long.TradingEnabled {
+		t.Errorf("trading should be off in instant games and on by default in long ones: instant %v, long %v",
+			instant.TradingEnabled, long.TradingEnabled)
+	}
 	off := long
 	off.NoFieldBattles = true
 	if game.FieldBattlesOn(&off) {

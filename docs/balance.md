@@ -38,7 +38,7 @@ Every value lives in `server/internal/game`; after changing one, run `npm run ge
 | Trade offers | expiry 1–720 real h (default 24), 6 *distinct* public deals per village at a time (copies free), delivery limit 1–24 merchant h (0 unlimited), ratio 0.5–2 (want per give), fresh offers wait 10 game min before withdrawal | `TradeBalance` in `data_trade.go`, `TradeOfferDurationHrs` in the world config |
 | Bot trade | a bot pays at most 1.5625 per unit on another bot's post and at most 1:1 on a player's, and asks 1.15–1.40 | `botTradeMaxCost`, `botTradeMaxCostFromHuman`, `botTradeRate` in `bot_trade.go` |
 | World | speeds, map size, queue slots, player start | `data_world.go` |
-| Instant worlds | no coins, hetman 18k/18k/18k, academy holds level+1 hetmans, owned villages lose 50–60 loyalty per hetman, barbarians start at 15 | `InstantWorldConfig` in `instant.go` |
+| Instant worlds | trading off, no coins, hetman 18k/18k/18k, academy holds level+1 hetmans, owned villages lose 50–60 loyalty per hetman, barbarians start at 15 | `InstantWorldConfig` in `instant.go` |
 
 ## Pace and early game
 

@@ -10,8 +10,9 @@ loyalty, so the first conquest is a few minutes away. Players can join at any ti
 has a free seat, so a late joiner starts with the same village as everyone else. The game ends after an hour, or earlier
 when one human holds 60% of the villages.
 
-- **Instant rules**: no coins, a hetman costs 18k of each resource, an academy holds its level + 1 hetmans, and a
-  hetman takes 50–60 loyalty from a village with an owner, so two in a row take it. The last village can be lost.
+- **Instant rules**: player trading is off because guests are free to create, no coins, a hetman costs 18k of each
+  resource, an academy holds its level + 1 hetmans, and a hetman takes 50–60 loyalty from a village with an owner, so
+  two in a row take it. The last village can be lost.
 - A **guest** is an account without a password (at most `LH_GUESTS_PER_HOUR` per hour from one address, 10 by
   default); they can create a full account at any time (`/auth/claim`) and keep playing the same village. Guests
   absent for 30 days are deleted.
@@ -239,8 +240,9 @@ The world is populated by bots that play like humans (`server/internal/game/bot_
   spread between two bots for about 2.4× a round trip. Every take is checked against its free merchants, batch
   affordability included. It keeps one post per village, and **withdraws** it
   (`CancelTradeOffer`) once the situation behind it changed: it is now shortest of what it was offering, it no longer
-  needs what it asked for, or the village became balanced. On instant worlds only a share of the bots trade
-  (`BotConfig.ShortTradeChance`), where every minute counts. The board itself is a map, so its iteration order varies
+  needs what it asked for, or the village became balanced. Instant worlds have trading off entirely; on other short
+  worlds only a share of the bots trade (`BotConfig.ShortTradeChance`), where every minute counts. The board itself is
+  a map, so its iteration order varies
   between runs: the planner reads it through `boardOffers`, which sorts by creation time and then id, or two runs of the
   same world would take different offers and a replayed log would not match.
 - **Expansion.** An Academy in the best village (from three villages also in the second), coins where the world has

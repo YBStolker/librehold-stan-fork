@@ -46,6 +46,9 @@ var InstantWorldConfig = func() WorldConfig {
 	cfg.LastVillage = "canBeLost"
 	// Armies cross a tile in seconds here, so a passing army is seen from further away.
 	cfg.SightRadius = 5
+	// Guest accounts cost nothing to make, so player trading would be a free way to move resources between them.
+	// Instant games stay about building and fighting.
+	cfg.TradingEnabled = false
 	return cfg
 }()
 
