@@ -17,7 +17,7 @@ import { formatCoords, formatNumber } from '../format';
 import { useClock } from '../useClock';
 import { humanPlayer, humanVillageIds } from '../../engine/players';
 import { NumberInput } from '../../shared/NumberInput';
-import { isMovementOf } from './MovementsPanel';
+import { isIncomingHaul, isMovementOf } from './MovementsPanel';
 import { CommandsTable, commandRows, type CommandRow } from '../components/CommandsTable';
 
 type Tab = 'build' | 'units' | 'recruit' | 'resources' | 'trading' | 'commands' | 'groups';
@@ -151,7 +151,7 @@ function TradingTab({ ids }: { ids: string[] }) {
     const g = s.game!;
     const shown = new Set(ids);
     const own = new Set(humanVillageIds(g));
-    return JSON.stringify(commandRows(g, g.commands.filter((c) => isMovementOf(c, shown, own, 'trade')), () => false));
+    return JSON.stringify(commandRows(g, g.commands.filter((c) => isMovementOf(c, shown, own, 'trade')), (c) => isIncomingHaul(c, own)));
   });
   const rows = JSON.parse(json) as CommandRow[];
   if (rows.length === 0) return <p className="text-muted italic">{t('overview.noTrade')}</p>;

@@ -80,6 +80,7 @@ describe('the Trading tab of the overview', () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]!.textContent).toContain('1 merchant');
     expect(rows[1]!.textContent).toContain('3 merchants');
+    expect(container.textContent).not.toContain(t('movements.incoming'));
   });
 
   it('leaves marches out: this tab is about merchants', () => {
@@ -129,6 +130,8 @@ describe('the Trading tab of the overview', () => {
     expect(container.querySelectorAll('tbody tr')).toHaveLength(1);
     // The route runs from the bot's village to mine, which is what tells the two apart in this table.
     expect(container.querySelector('tbody tr')!.textContent).toContain(home.name);
+    // And it is marked incoming, exactly as the market's own Movements panel marks it.
+    expect(container.textContent).toContain(t('movements.incoming'));
   });
 
   it('keeps every shipment on one page: unlike the sidebar it is a full page, not a card', () => {

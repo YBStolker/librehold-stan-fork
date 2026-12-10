@@ -14,7 +14,7 @@ function isArrivingHaul(c: Command, own: ReadonlySet<string>): boolean {
 }
 
 /** A shipment another player is bringing to one of my villages, which the panel flags so it is not mistaken for mine. */
-function isIncomingHaul(c: Command, own: ReadonlySet<string>): boolean {
+export function isIncomingHaul(c: Command, own: ReadonlySet<string>): boolean {
   return isArrivingHaul(c, own) && !own.has(c.originId);
 }
 
