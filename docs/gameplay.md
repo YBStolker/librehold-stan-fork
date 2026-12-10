@@ -121,7 +121,8 @@ checks the flag before it plans any deal). Those paths refuse with a `tradingOff
 anything that is not a deal with another player: moving resources between your own villages (`CheckTrade` and
 `SendTrade` allow it when both villages share an owner), the travelling trader's fixed-rate exchange, and withdrawing an
 offer, so nobody is stuck with resources set aside. A world with trading off therefore keeps the market it had before
-player trading existed. New worlds start with it **on**. A
+player trading existed — with one difference: a plain transfer to another player's village is refused as well, so only
+transfers between your own villages and the travelling trader stay open. New worlds start with it **on**. A
 world stored before the setting existed has no `tradingEnabled` key in its config; the flag is therefore stored as
 `TradingEnabled` rather than `NoTrading`, so the zero value means **off** and no running world changes behaviour. An
 admin flips it per world, both in the admin world form and in the player hosting form (where it defaults to on, so an
