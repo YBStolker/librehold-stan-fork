@@ -116,8 +116,9 @@ func SpyTransfers(fn func(w World, from, to PlayerRef, conquest bool)) (restore 
 
 // TransferVillage changes a village's owner — a conquest (byVillageID = where the nobles came from) or an
 // abandonment (byVillageID ""). On conquest: 1–3 building levels lost, loyalty 25, research from zero. Always:
-// queues cleared, foreign support sent home, the previous owner's troops away lost. A player left without
-// villages: a human still playing starts again, a bot is eliminated.
+// queues cleared, foreign support sent home, the previous owner's troops away lost, and the village's market offers
+// closed with their reserved shares refunded to the old owner. A player left without villages: a human still
+// playing starts again, a bot is eliminated.
 func TransferVillage(w World, v *Village, newOwner PlayerRef, byVillageID string) {
 	prevOwner := v.OwnerID
 	if transferSpy != nil {
@@ -160,6 +161,8 @@ func TransferVillage(w World, v *Village, newOwner PlayerRef, byVillageID string
 	v.SupportFrom = map[string]UnitCounts{}
 	dropTroopsAway(w, v.ID)
 	SetOwner(w, v, newOwner)
+	// Offers belong to the village's previous owner. Close them before the new owner's merchant pool is used.
+	closeVillageOffers(w, v.ID)
 	recordTimeline(w, TimelineEntry{Kind: "owner", X: float64(v.X), Y: float64(v.Y), Owner: newOwner})
 	if newOwner != "" && byVillageID != "" {
 		RecordConquest(w, v, prevOwner, PlayerID(newOwner))

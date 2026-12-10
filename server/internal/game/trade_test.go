@@ -909,6 +909,46 @@ func TestRefundAfterVillageLost(t *testing.T) {
 	})
 }
 
+// TestConquestClosesVillageOffers: a conquered village's offers belong to its old owner, so they leave the board, the
+// old owner gets the reserved share back, and the new owner does not inherit the merchant bookings.
+func TestConquestClosesVillageOffers(t *testing.T) {
+	w, a, b := tradeWorld(t, 5)
+	home := gametest.AddStartVillage(w, "h1", a.X+6, a.Y+6)
+	home.Buildings[game.BStorage] = 15
+	home.Resources = game.Resources{Wood: 1000, Clay: 1000, Iron: 1000}
+	a.Resources = game.Resources{Wood: 2000, Clay: 2000, Iron: 2000}
+
+	o, err := game.CreateTradeOffer(w, "h1", game.TradeOfferInput{
+		OriginID: a.ID, Give: game.Resources{Wood: 500}, Want: game.Resources{Iron: 500},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if booked := game.MerchantsAvailable(w, a); booked != game.MerchantsTotal(a)-1 {
+		t.Fatalf("the offer should book one merchant, %d free of %d", booked, game.MerchantsTotal(a))
+	}
+	conqueredWood := a.Resources.Wood
+	homeWood := home.Resources.Wood
+
+	game.TransferVillage(w, a, game.Ref("h2"), b.ID)
+
+	if a.OwnerID != "h2" {
+		t.Fatalf("the village should change hands, owner %q", a.OwnerID)
+	}
+	if w.TradeOffer(o.ID) != nil || len(w.TradeOffersFrom(a.ID)) != 0 {
+		t.Fatal("a conquered village's offers should leave the board")
+	}
+	if a.Resources.Wood != conqueredWood {
+		t.Fatalf("the refund must not stay in the conquered village, wood %v -> %v", conqueredWood, a.Resources.Wood)
+	}
+	if home.Resources.Wood != homeWood+500 {
+		t.Fatalf("the old owner should get the share back, home wood %v -> %v", homeWood, home.Resources.Wood)
+	}
+	if got := game.MerchantsAvailable(w, a); got != game.MerchantsTotal(a) {
+		t.Fatalf("the new owner should inherit no merchant booking, %d free of %d", got, game.MerchantsTotal(a))
+	}
+}
+
 // TestSettledDealReports covers the "market" report each side of a settled deal receives: one report per deal, naming
 // the other player, the village the goods come from and the travel time, with what each side gave and got.
 func TestSettledDealReports(t *testing.T) {

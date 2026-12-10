@@ -540,6 +540,17 @@ func fallbackVillage(w World, player PlayerID) *Village {
 	return nil
 }
 
+// closeVillageOffers takes every offer posted from a village off the board when the village changes hands. The offers
+// belong to the old owner, not the new one: each share goes back to its poster through refundReserved's fallback, and
+// the new owner's merchant pool is left free. Call it after SetOwner, so the origin no longer counts as the poster's.
+func closeVillageOffers(w World, villageID string) {
+	for _, o := range w.TradeOffersFrom(villageID) {
+		w.DeleteTradeOffer(o.ID)
+		w.Unschedule("tradeExpire:" + o.ID)
+		refundReserved(w, o)
+	}
+}
+
 // CloseMarket takes every open offer off the board and hands its reserved give side back, for when an admin switches
 // trading off. Without it the offers would sit in storage with their resources still deducted and, since the market is
 // hidden while trading is off, nobody could withdraw them: the resources would be unreachable until the world ended.

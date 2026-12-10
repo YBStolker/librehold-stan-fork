@@ -152,7 +152,8 @@ poster's village gives, and what the taker brings back.
   village can pay for and has free merchants for, all at one timestamp, and leaves the rest refused. The two sides must stay
   within **0.5–2** of each other (what the post wants per unit it gives), so a post cannot be a resource store or a quiet gift
   to another account. A fresh post also cannot be withdrawn for **10 game minutes**, so the market cannot be emptied the moment
-  a raid appears.
+  a raid appears. If the village is conquered or abandoned, its offers leave the board and their reserved shares go to the old
+  owner's other villages; they never keep the new owner's merchants booked.
 - Storage: one migration, `0017_trade_offers.sql`, purely additive — the table plus one index and nothing else. The
   trade settings live in the existing `worlds.config` jsonb and the settlement marker in `commands.data`, so no other
   schema changes and no backfill. Migrations run at boot (`postgres.Migrate` in `cmd/server/main.go`), so an existing
