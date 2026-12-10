@@ -368,6 +368,25 @@ func TestTradeOfferBatchCreateAndCancel(t *testing.T) {
 		}
 	})
 
+	t.Run("create: settles production before counting the copies that fit", func(t *testing.T) {
+		w, a, _ := tradeWorld(t, 5)
+		a.Buildings[game.BMarket] = 10
+		a.Buildings[game.BWood] = 20
+		// The village holds 900 wood in storage, but an hour of production brings it over the 1000 needed for ten
+		// 100-wood copies. Counting against the stored figure would post only nine.
+		a.Resources = game.Resources{Wood: 900, Clay: 9000, Iron: 9000}
+		a.ResourcesUpdatedAt = w.Now()
+		w.SetNow(w.Now() + game.MsPerHour)
+		input.OriginID = a.ID
+		offers, err := game.CreateTradeOffers(w, "h1", input, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(offers) != 10 {
+			t.Fatalf("posted %d copies, want all ten the accrued wood pays for", len(offers))
+		}
+	})
+
 	t.Run("create: the free merchant pool stops the batch", func(t *testing.T) {
 		w, a, _ := tradeWorld(t, 5)
 		a.Buildings[game.BMarket] = 5 // five merchants

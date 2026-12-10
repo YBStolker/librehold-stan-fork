@@ -52,6 +52,9 @@ func CreateTradeOffers(w World, actor PlayerID, in TradeOfferInput, copies int) 
 	if err != nil {
 		return nil, err
 	}
+	// Settle production before deciding how many copies fit: the village's stored resources can be older than now,
+	// and counting against that stale figure would post one copy fewer than the player can actually afford.
+	Touch(w, origin)
 	give := cleanAmount(in.Give)
 	want := cleanAmount(in.Want)
 	if copies < 1 {
@@ -136,7 +139,6 @@ func CreateTradeOffers(w World, actor PlayerID, in TradeOfferInput, copies int) 
 		w.Schedule("tradeExpire:"+o.ID, o.ExpiresAt)
 		out = append(out, o)
 	}
-	Touch(w, origin)
 	return out, nil
 }
 
