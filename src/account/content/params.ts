@@ -1,7 +1,7 @@
 import { BUILDINGS } from '../../data/buildings.data';
 import { CONQUEST_BALANCE } from '../../data/conquest.data';
 import { COMBAT_BALANCE, UNITS } from '../../data/units.data';
-import { TRADE_BALANCE } from '../../data/world.config';
+import { TRADE_BALANCE, WORLD_LIMITS } from '../../data/world.config';
 import { formatNumber } from '../../i18n/format';
 import facts from './facts.json';
 
@@ -30,6 +30,8 @@ export function guideParams(): Record<string, string | number> {
     coinClay: C.coinBaseCost.clay,
     coinIron: C.coinBaseCost.iron,
     tradeOfferHours: TRADE_BALANCE.offerExpiryMs / 3_600_000,
+    tradeOfferMinHours: WORLD_LIMITS.tradeOfferDurationHrs.min,
+    tradeOfferMaxHours: WORLD_LIMITS.tradeOfferDurationHrs.max,
     publicPerVillage: TRADE_BALANCE.publicPerVillage,
     tradeMinDeliveryHours: TRADE_BALANCE.minDeliveryMs / 3_600_000,
     tradeMaxDeliveryHours: TRADE_BALANCE.maxDeliveryMs / 3_600_000,

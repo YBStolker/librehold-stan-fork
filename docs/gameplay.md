@@ -103,7 +103,7 @@ and marches in progress finish at their own times.
 | Field battles | on | on/off | editable |
 | Sight range (passing armies) | 1 tile | 1–10 | at creation only |
 | Trading (players and bots alike) | on for a new world, **off for a world stored before the setting existed** | on/off (`TradingEnabled`) | editable — closes player-to-player trading: posting, accepting and sending resources to another player, plus the bots' own deals; moving resources between your own villages and the travelling trader stay open, as does withdrawing |
-| Trade offer duration | 24 game hours | admin-set hours | editable — applies to offers posted after the change; a world stored before this setting keeps the 24 h default until an admin picks a value |
+| Trade offer duration | 24 real hours | 1–720 real hours | host- or admin-set — applies to offers posted after the change; a world stored before this setting keeps the 24 h default until a host or admin sets a value |
 
 - With "gradually", bots join at the edge of the occupied area with a basic village — a message goes to Rumours.
 - Protection: a protected player cannot be attacked or scouted; a protected player can only attack barbarians.
@@ -143,8 +143,9 @@ poster's village gives, and what the taker brings back.
 - Every offer sits on the **public board** and is visible to every player whose village the post can reach inside its delivery
   limit (1–24 merchant hours, or unlimited). There are no targeted offers: a player who wants to trade with one particular
   neighbour simply posts the deal that neighbour needs.
-- An offer waits **24 game hours** before it lapses (`TradeBalance.OfferExpiryMs`), so at higher world speeds it lasts less real
-  time. A village may keep `PublicPerVillage` (6) *different* deals out, so a player's cap is that times their village count;
+- An offer waits out the world's **trade offer duration** before it lapses (`TradeOfferDurationHrs`): 24 real hours by
+  default, settable from 1 to 720. That is wall-clock time, so a faster world does not shorten it. A village may keep
+  `PublicPerVillage` (6) *different* deals out, so a player's cap is that times their village count;
   **copies of a deal already on the board are free of that cap**, so one deal can be split into many copies and several takers
   can each pick up a piece. There is no world-wide limit on the board. Posting reserves the give side on the spot, so the
   village must hold it. One `create-trade-offer` order can ask for several copies (`copies`): the server posts as many as the

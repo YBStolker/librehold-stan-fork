@@ -4,7 +4,7 @@ package game
 // public posts a player may have out, and how long a post may take to deliver.
 
 var TradeBalance = struct {
-	// OfferExpiryMs is how long a trade offer stays open before it lapses (24 game hours).
+	// OfferExpiryMs is the fallback offer duration for worlds stored before the world setting existed: 24 real hours.
 	OfferExpiryMs int64 `json:"offerExpiryMs"`
 	// PublicPerVillage is how many *distinct* public posts one village may have out at once. The cap is per origin
 	// village, because it is that village's merchants that deliver; copies of a post already on the board are free.
