@@ -1175,6 +1175,7 @@
       "intercept": "Interception"
     },
     "incoming": "INCOMING ",
+    "incomingTrade": "Incoming ",
     "turnBack": "Turn the troops back",
     "cancelWindow": "Recall is possible only within 10 minutes of sending",
     "onlyActive": "active village only",

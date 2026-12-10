@@ -1213,6 +1213,7 @@
       "intercept": "Przechwycenie"
     },
     "incoming": "NADCHODZĄCY ",
+    "incomingTrade": "Nadchodzący ",
     "turnBack": "Zawróć wojsko",
     "cancelWindow": "Odwołanie możliwe tylko przez 10 min od wysłania",
     "onlyActive": "tylko aktywna wioska",

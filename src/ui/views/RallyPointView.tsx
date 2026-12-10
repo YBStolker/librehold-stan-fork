@@ -241,6 +241,9 @@ function CommandRow({ cmd }: { cmd: Command }) {
   const cancel = useGameStore((s) => s.cancelCmd);
   const icon = COMMAND_ICON[cmd.type];
   const label = t(`rally.cmd.${cmd.type}`);
+  // An incoming shipment is good news, not a threat: it gets plain text and a normal "Incoming" mark. Incoming
+  // attacks and support keep the red, uppercase warning.
+  const incomingTrade = incoming && cmd.type === 'trade';
   // A merchant shipment carries resources, not troops, so its column reads as a haul instead of unit icons.
   const haul = cmd.type === 'trade'
     ? (cmd.haul
@@ -248,8 +251,8 @@ function CommandRow({ cmd }: { cmd: Command }) {
       : <span className="text-muted">{merchantText(cmd.merchants ?? 0)}</span>)
     : <UnitCountList units={cmd.units} />;
   return (
-    <tr className={incoming ? 'text-bad font-semibold' : ''}>
-      <td className="whitespace-nowrap"><PixelIcon name={icon} size={16} /> {incoming ? t('rally.incoming') : ''}{label}</td>
+    <tr className={incoming && !incomingTrade ? 'text-bad font-semibold' : ''}>
+      <td className="whitespace-nowrap"><PixelIcon name={icon} size={16} /> {incomingTrade ? t('rally.incomingTrade') : incoming ? t('rally.incoming') : ''}{label}</td>
       <td className="text-[11px]" data-label={t('rally.col.route')}>{o}<br />→ {to}</td>
       <td data-label={t('rally.col.units')}>{haul}</td>
       <td className="tabular-nums" data-label={t('rally.col.arrives')}><Countdown until={cmd.arrivesAt} /><div className="text-[10px] text-muted">{clock.at(cmd.arrivesAt)}</div></td>
