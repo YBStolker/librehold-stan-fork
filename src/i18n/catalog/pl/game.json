@@ -1062,7 +1062,7 @@
     "empty": "Brak raportów. Wyślij atak z mapy albo Punktu zbiórki.",
     "noneMatch": "Żaden raport nie pasuje do filtrów.",
     "colReport": "Raport",
-    "colLoot": "Łup",
+    "colResources": "Surowce",
     "colTime": "Czas",
     "field": {
       "at": "Bitwa w polu w {at}",

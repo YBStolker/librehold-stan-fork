@@ -276,13 +276,13 @@ export function ReportsView() {
         <p className="text-muted italic text-[12px]">{t(total > 0 ? 'reports.noneMatch' : 'reports.empty')}</p>
       ) : (
         <table className="table-game table-stack">
-          <thead><tr><th></th><th>{t('reports.colReport')}</th><th>{t('reports.colLoot')}</th><th>{t('reports.colTime')}</th></tr></thead>
+          <thead><tr><th></th><th>{t('reports.colReport')}</th><th>{t('reports.colResources')}</th><th>{t('reports.colTime')}</th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.id} className={`cursor-pointer ${r.read ? 'text-muted' : 'font-semibold'}`} onClick={() => { markRead(r.id); setSelected(r.id); }}>
                 <td className="text-center w-8 stack-inline"><PixelIcon name={r.icon} size={16} /></td>
                 <td className="stack-inline">{r.o} → {r.t}{r.autoFarm && <AutoFarmTag />}</td>
-                <td className="tabular-nums" data-label={t('reports.colLoot')}>{r.haul !== null ? `${formatNumber(r.haul)}${r.cap ? ` / ${formatNumber(r.cap)}` : ''}` : '—'}</td>
+                <td className="tabular-nums" data-label={t('reports.colResources')}>{r.haul !== null ? `${formatNumber(r.haul)}${r.cap ? ` / ${formatNumber(r.cap)}` : ''}` : '—'}</td>
                 <td className="tabular-nums whitespace-nowrap" data-label={t('reports.colTime')}>{clock.at(r.time)}</td>
               </tr>
             ))}

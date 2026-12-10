@@ -66,6 +66,14 @@ describe('settled trade reports', () => {
     expect(options).toContain(t('reports.filter.market'));
   });
 
+  it('files traded goods under resources, not under the loot heading', () => {
+    const { container } = show([marketReport()]);
+    const headers = [...container.querySelectorAll('thead th')].map((th) => th.textContent);
+    expect(headers).toContain(t('reports.colResources'));
+    // The row still carries what the player receives from the deal.
+    expect(container.querySelector('tbody tr td:nth-child(3)')?.textContent).toBe('1,600');
+  });
+
   it('the market filter lists only settled deals', () => {
     const attack: Report = {
       ...marketReport({ id: 'a1' }),
