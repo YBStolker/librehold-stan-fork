@@ -22,7 +22,7 @@
   "errors": {
     "unknown": "Coś poszło nie tak",
     "noOffer": "Tej oferty nie ma już na rynku",
-    "overlap": "Inne zlecenie już to robi",
+    "sameResource": "Ten sam surowiec nie może być jednocześnie oddawany i wymagany w jednej wymianie",
     "network": "Brak połączenia z serwerem",
     "internal": "Błąd serwera",
     "blocked": "Nie można tego zrobić: {reasons}",

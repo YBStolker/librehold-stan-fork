@@ -226,7 +226,7 @@ func (in *tradeOfferIn) validate() error {
 		return r.Wood > 0 && in.Give.Wood > 0 || r.Clay > 0 && in.Give.Clay > 0 || r.Iron > 0 && in.Give.Iron > 0
 	}
 	if bid(in.Want) {
-		return &ErrValidation{Field: "resources", Code: "overlap"}
+		return &ErrValidation{Field: "resources", Code: "sameResource"}
 	}
 	return nil
 }

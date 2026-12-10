@@ -127,7 +127,7 @@ func TestTradeOfferRefusesSameResourceGivenAndWanted(t *testing.T) {
 		fmt.Sprintf(`{"originId":%q,"give":{"wood":100,"clay":100},"want":{"iron":200,"wood":1}}`, d.v1),
 	} {
 		_, err := d.svc.Order(ctx, ala, d.world, "create-trade-offer", json.RawMessage(body))
-		wantValidation(t, err, "resources", "overlap")
+		wantValidation(t, err, "resources", "sameResource")
 	}
 }
 

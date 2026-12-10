@@ -22,7 +22,7 @@
   "errors": {
     "unknown": "Something went wrong",
     "noOffer": "That offer is no longer on the market",
-    "overlap": "Another order is already doing that",
+    "sameResource": "A resource cannot be both given and wanted in one trade",
     "network": "No connection to the server",
     "internal": "Server error",
     "blocked": "That can't be done: {reasons}",
