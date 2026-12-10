@@ -93,8 +93,8 @@ describe('the world page', () => {
     expect(text).toContain(t('site.worlds.yes'));
     // The duration of an offer is its own row while trading is on.
     expect(text).toContain(t('site.worlds.setting.tradeOfferDuration'));
-    // A day, in the same short form the rest of the site uses for a duration.
-    expect(text).toContain('1 d 0 h');
+    // The setting is in hours, so the page prints the same unit instead of turning a day into "1 d 0 h".
+    expect(text).toContain(t('site.worlds.hoursShort', { n: 24 }));
   });
 
   it('shows trading as off and hides the offer duration when the world has it off', async () => {

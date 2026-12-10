@@ -48,6 +48,7 @@
         "many": "# dni",
         "other": "# dnia"
       },
+      "hoursShort": "{n} godz.",
       "lastVillage": {
         "protected": "chroniona dla graczy i botów",
         "playersOnly": "chroniona dla graczy (nie dla botów)",

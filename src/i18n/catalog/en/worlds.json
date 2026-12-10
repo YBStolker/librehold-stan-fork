@@ -46,6 +46,7 @@
         "one": "# day",
         "other": "# days"
       },
+      "hoursShort": "{n} h",
       "lastVillage": {
         "protected": "cannot be lost (players and bots)",
         "playersOnly": "cannot be lost for players (bots' last village excepted)",

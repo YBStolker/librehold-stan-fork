@@ -40,9 +40,10 @@ export function WorldSettings({ settings: s, instant }: { settings: PublicSettin
     // duration as soon as trading was off, which read as though the setting had disappeared.
     ['trading', t('site.worlds.setting.trading'), t(s.tradingEnabled ? 'site.worlds.yes' : 'site.worlds.off')],
   ];
-  // An offer that cannot be posted has no duration worth showing.
+  // An offer that cannot be posted has no duration worth showing. The setting is in hours, so the page prints hours:
+  // the shared human-duration form turned 24 into "1 d 0 h", which reads oddly under a label that says hours.
   if (s.tradingEnabled) rules.push(['tradeOfferDuration', t('site.worlds.setting.tradeOfferDuration'),
-    formatDurationHuman((s.tradeOfferDurationHrs || 24) * 3_600_000)]);
+    t('site.worlds.hoursShort', { n: formatNumber(s.tradeOfferDurationHrs || 24) })]);
   if (instant) {
     rules.push(['coins', t('site.worlds.setting.coins'), t(s.noCoins ? 'site.worlds.off' : 'site.worlds.yes')]);
     if (s.nobleCost) {
